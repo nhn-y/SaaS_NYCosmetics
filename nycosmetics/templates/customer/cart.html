@@ -1,0 +1,117 @@
+{% extends 'layout/base.html' %}
+
+{% block content %}
+<link href="{{ url_for('static', filename='css/cart.css') }}?v=1.5" rel="stylesheet">
+<script src="{{ url_for('static', filename='js/cart.js') }}"></script>
+<div class="app-container">
+    <main class="main-content-cart">
+        <div class="container-fluid">
+            <h3 class="page-title">Giỏ hàng của bạn</h3>
+            <div class="row g-4">
+                <div class="col-lg-8">
+                    <div class="cart-card p-4 mb-4 shadow-sm" id="cart-items-container">
+                        <div class="row table-header fw-bold text-muted mb-3 border-bottom pb-2">
+                            <div class="col-1"></div>
+                            <div class="col-4">Sản phẩm</div>
+                            <div class="col-2 text-center">Giá</div>
+                            <div class="col-2 text-center">Số lượng</div>
+                        </div>
+
+                        {% if 'cart' in session and session['cart'] %}
+                        {% for item in session['cart'].values() %}
+
+                        <div class="row align-items-center mb-4 pb-3 border-bottom"
+                             data-category-id="{{ item.category_id }}"
+                             id="cart{{item.id}}">
+                            <img alt="{{ item.name }}" class="product-img-cart me-3"
+                                 src="{% if item.image.startswith('https://') %}
+                                        {{ item.image }}
+                                    {% else %}
+                                        {{ url_for('static', filename='pictures/products/' + item.image) }}
+                                    {% endif %}"
+                                 style="width: 40px; height: 40px; object-fit: cover; border-radius: 8px;">
+
+                            <div class="col-4 d-flex align-items-center">
+                                <span class="fw-bold product-name-text">{{ item.name }}</span>
+                            </div>
+                            <div class="col-2 text-center fw-bold">{{ "{:,.0f}".format(item.price) }} VNĐ</div>
+                            <div class="col-3 d-flex align-items-center">
+                                <input class=" form-control" min="1" onblur="updateCart('{{item.id}}', this)"
+                                       type="number" value="{{item.quantity}}"/>
+                            </div>
+                            <div class="col-1 d-flex align-items-center">
+                                <input class=" btn btn-danger" onclick="deleteCart('{{item.id}}')"
+                                       type="button" value="Xóa"/>
+                            </div>
+                        </div>
+
+                        {% endfor %}
+                        {% else %}
+                        <div class="text-center py-5">
+                            <p class="text-muted">Giỏ hàng của bạn đang trống. Quay lại mua sắm nhé!</p>
+                        </div>
+                        {% endif %}
+                        <div class="alert alert-info">
+                            <h5>Tổng sản phẩm: <span class="cart-counter"> {{total_quantity}}</span></h5>
+                            <h5>Tổng tiền: <span class="cart-price">{{"{:,.0f}".format(total_price)}} VNĐ</span>
+                            </h5>
+                        </div>
+                    </div>
+
+                    <div class="cart-card p-4 mb-4 shadow-sm">
+                        <div class="mt-1">
+                            <p class="fw-bold mb-3">Phương thức thanh toán</p>
+                            <select class="form-select rounded-pill p-3 bg-light border-0 fw-bold" id="payment-method">
+                                <option value="ShipCOD">💳 Thanh toán khi nhận hàng (COD)</option>
+                                <option value="ChuyenKhoan">🏦 Chuyển khoản ngân hàng</option>
+                                <option value="ThanhToanTaiCuaHang">🏠 Thanh toán tại cửa hàng </option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <a class="btn btn-continue-shopping px-5 fw-bold text-decoration-none" href="/">
+                        <i class="fa-solid fa-arrow-left me-2"></i> Tiếp tục mua sắm
+                    </a>
+                </div>
+
+                <div class="col-lg-4">
+                    <div class="info-card p-4 mb-4 shadow-sm">
+                        <h5 class="fw-bold text-center mb-4">Thông tin nhận hàng</h5>
+                        <div id="checkout-form">
+                            <input class="form-control rounded-pill mb-3 custom-input" id="receiver-name" placeholder="Tên người nhận *"
+                                   required type="text">
+                            <input class="form-control rounded-pill mb-3 custom-input" id="receiver-phone" placeholder="Số điện thoại *"
+                                   required type="text">
+                            <input class="form-control rounded-pill mb-4 custom-input" id="receiver-address" placeholder="Số nhà, tên đường *"
+                                   required type="text">
+                        </div>
+                    </div>
+
+                    <div class="info-card p-4 mb-4 shadow-sm">
+                        <h5 class="fw-bold text-center mb-4">Thông tin thanh toán</h5>
+                        <div class=" d-flex justify-content-between text primary mt-2">
+                            Tổng tiền:
+                            <span class="cart-price"> {{"{:,.0f}".format(total_price)}} VNĐ</span>
+
+                        </div>
+                        <hr>
+                        <div class=" d-flex justify-content-between fs-5 fw-bold mt-2">
+                            Tổng thanh toán:
+                            <span class="cart-new-price"> {{"{:,.0f}".format(total_price)}} VNĐ</span>
+                        </div>
+                    </div>
+                    {%if current_user.is_authenticated%}
+                    <button class="btn btn-checkout-now w-100 rounded-pill py-3 fw-bold fs-5 shadow"
+                            id="btn-checkout-now" onclick="processCheckout()">
+                        Đặt hàng
+                    </button>
+                    {%else%}
+                    <p style="text-align: center">Vui lòng <a href="/login">Đăng nhập</a> để thanh toán</p>
+                    {%endif%}
+                </div>
+            </div>
+        </div>
+    </main>
+</div>
+{% endblock %}
+

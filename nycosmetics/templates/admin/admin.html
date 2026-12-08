@@ -1,0 +1,1605 @@
+{% extends 'layout/base.html' %}
+
+{% block content %}
+
+<link
+    rel="stylesheet"
+    href="{{ url_for(
+        'static',
+        filename='css/admin.css'
+    ) }}"
+>
+
+<div class="app-container">
+    <aside class="sidebar">
+        <a
+            href="{{ url_for('create_staff_order') }}"
+            class="btn btn-primary"
+        >
+            🛒 Tạo Đơn Hàng
+        </a>
+
+        <a
+            href="{{ url_for('order_management') }}"
+            class="btn btn-primary order-menu"
+        >
+            <span>Quản Lý Đơn Hàng</span>
+
+            <span
+                id="pending-order-badge"
+                class="order-badge"
+                style="display:none;"
+            >
+                0
+            </span>
+        </a>
+
+        <a
+            href="{{ url_for('product_management') }}"
+            class="btn btn-primary order-menu"
+        >
+            <span>Quản Lý Sản Phẩm</span>
+
+            <span
+                class="order-badge"
+                {% if low_stock_count == 0 %}
+                    style="display:none;"
+                {% endif %}
+            >
+                {{ low_stock_count }}
+            </span>
+        </a>
+
+        <a
+            href="{{ url_for('account_management') }}"
+            class="btn btn-primary"
+        >
+            Quản Lý Tài Khoản
+        </a>
+
+        <a
+            href="{{ url_for('admin') }}"
+            class="btn btn-primary-active"
+        >
+            Thống Kê - Báo Cáo
+        </a>
+
+    </aside>
+
+    <main class="main-content">
+
+        <div class="title">
+
+            <h2>
+                Thống Kê - Báo Cáo
+            </h2>
+
+        </div>
+
+        <!-- BỘ LỌC THỜI GIAN -->
+        <div class="report-filter">
+
+            <form
+                method="GET"
+                action="{{ url_for('admin') }}"
+                class="filter-form"
+            >
+
+                <div class="filter-group">
+
+                    <label>
+                        Khoảng thời gian
+                    </label>
+
+                    <select
+                        name="period"
+                        id="period"
+                        onchange="toggleCustomDate()"
+                    >
+
+                        <option
+                            value="today"
+                            {% if selected_period == "today" %}
+                                selected
+                            {% endif %}
+                        >
+                            Hôm nay
+                        </option>
+
+                        <option
+                            value="yesterday"
+                            {% if selected_period == "yesterday" %}
+                                selected
+                            {% endif %}
+                        >
+                            Hôm qua
+                        </option>
+
+                        <option
+                            value="7days"
+                            {% if selected_period == "7days" %}
+                                selected
+                            {% endif %}
+                        >
+                            7 ngày gần nhất
+                        </option>
+
+                        <option
+                            value="30days"
+                            {% if selected_period == "30days" %}
+                                selected
+                            {% endif %}
+                        >
+                            30 ngày gần nhất
+                        </option>
+
+                        <option
+                            value="this_month"
+                            {% if selected_period == "this_month" %}
+                                selected
+                            {% endif %}
+                        >
+                            Tháng này
+                        </option>
+
+                        <option
+                            value="last_month"
+                            {% if selected_period == "last_month" %}
+                                selected
+                            {% endif %}
+                        >
+                            Tháng trước
+                        </option>
+
+                        <option
+                            value="custom"
+                            {% if selected_period == "custom" %}
+                                selected
+                            {% endif %}
+                        >
+                            Tùy chọn
+                        </option>
+
+                    </select>
+
+                </div>
+
+
+                <div
+                    class="filter-group custom-date"
+                    id="custom-date"
+                >
+
+                    <label>
+                        Từ ngày
+                    </label>
+
+                    <input
+                        type="date"
+                        name="start_date"
+                        value="{{ start_date }}"
+                    >
+
+                </div>
+
+
+                <div
+                    class="filter-group custom-date"
+                    id="custom-date-end"
+                >
+
+                    <label>
+                        Đến ngày
+                    </label>
+
+                    <input
+                        type="date"
+                        name="end_date"
+                        value="{{ end_date }}"
+                    >
+
+                </div>
+
+
+                <button
+                    type="submit"
+                    class="btn-report"
+                >
+                    📊 Xem báo cáo
+                </button>
+
+            </form>
+
+        </div>
+
+
+        <div class="report-period">
+
+            Đang xem dữ liệu từ
+            <strong>{{ start_date }}</strong>
+            đến
+            <strong>{{ end_date }}</strong>
+
+        </div>
+
+        <!-- KPI -->
+        <div class="dashboard-cards">
+
+            <!-- DOANH THU -->
+            <div class="dashboard-card">
+
+                <div class="card-title">
+                    Tổng doanh thu
+                </div>
+
+                <div class="card-value">
+                    {{ "{:,.0f}".format(
+                        statistics.revenue or 0
+                    ) }} đ
+                </div>
+
+            </div>
+
+
+            <!-- ĐƠN HÀNG -->
+            <div class="dashboard-card">
+
+                <div class="card-title">
+                    Tổng đơn hàng
+                </div>
+
+                <div class="card-value">
+                    {{ statistics.total_orders }}
+                </div>
+
+            </div>
+
+
+            <!-- AOV -->
+            <div class="dashboard-card">
+
+                <div class="card-title">
+                    Giá trị đơn hàng trung bình
+                </div>
+
+                <div class="card-value">
+
+                    {{ "{:,.0f}".format(
+                        statistics.average_order_value or 0
+                    ) }} đ
+
+                </div>
+
+            </div>
+
+
+            <!-- KHÁCH HÀNG -->
+            <div class="dashboard-card">
+
+                <div class="card-title">
+                    Khách hàng mới
+                </div>
+
+                <div class="card-value">
+                    {{ statistics.new_customers }}
+                </div>
+
+            </div>
+
+
+            <!-- SẢN PHẨM -->
+            <div class="dashboard-card">
+
+                <div class="card-title">
+                    Sản phẩm đã bán
+                </div>
+
+                <div class="card-value">
+                    {{ statistics.units_sold }}
+                </div>
+
+            </div>
+
+
+            <!-- HOÀN THÀNH -->
+            <div class="dashboard-card">
+
+                <div class="card-title">
+                    Đơn hoàn thành
+                </div>
+
+                <div class="card-value success-text">
+                    {{ statistics.completed_orders }}
+                </div>
+
+            </div>
+
+
+            <!-- HỦY -->
+            <div class="dashboard-card">
+
+                <div class="card-title">
+                    Đơn đã hủy
+                </div>
+
+                <div class="card-value danger-text">
+                    {{ statistics.cancelled_orders }}
+                </div>
+
+            </div>
+
+
+            <!-- TỶ LỆ HỦY -->
+            <div class="dashboard-card">
+
+                <div class="card-title">
+                    Tỷ lệ hủy đơn
+                </div>
+
+                <div class="card-value warning-text">
+
+                    {{ statistics.cancellation_rate }}%
+
+                </div>
+
+            </div>
+
+        </div>
+
+        <!-- BIỂU ĐỒ -->
+        <h3 class="report-section-title">
+            📈 Phân tích bán hàng
+        </h3>
+
+        <div class="dashboard-chart-row">
+
+            <!-- DOANH THU -->
+            <div class="dashboard-chart-card">
+
+                <h4>
+                    Doanh thu theo ngày
+                </h4>
+
+                <canvas id="revenueChart"></canvas>
+
+            </div>
+
+
+            <!-- ĐƠN HÀNG -->
+            <div class="dashboard-chart-card">
+
+                <h4>
+                    Trạng thái đơn hàng
+                </h4>
+
+                <canvas id="orderStatusChart"></canvas>
+
+            </div>
+
+        </div>
+
+        <!-- SẢN PHẨM + DANH MỤC -->
+        <h3 class="report-section-title">
+            🛍️ Phân tích sản phẩm
+        </h3>
+
+        <div class="report-grid">
+
+            <!-- TOP SẢN PHẨM -->
+            <div class="dashboard-table-card">
+
+                <div class="dashboard-table-header">
+
+                    <h4>
+                        Top sản phẩm bán chạy
+                    </h4>
+
+                    <a
+                        href="{{ url_for('product_management') }}"
+                        class="btn-action"
+                    >
+                        Quản lý sản phẩm
+                    </a>
+
+                </div>
+
+                <div class="table-responsive">
+
+                    <table class="table">
+
+                        <thead>
+
+                            <tr>
+
+                                <th>
+                                    STT
+                                </th>
+
+                                <th>
+                                    Sản phẩm
+                                </th>
+
+                                <th>
+                                    Danh mục
+                                </th>
+
+                                <th>
+                                    SL bán
+                                </th>
+
+                                <th>
+                                    Doanh thu
+                                </th>
+
+                            </tr>
+
+                        </thead>
+
+                        <tbody>
+
+                            {% for product in top_products %}
+
+                            <tr>
+
+                                <td>
+                                    {{ loop.index }}
+                                </td>
+
+                                <td>
+                                    {{ product.tenSanPham }}
+                                </td>
+
+                                <td>
+                                    {{ product.tenDanhMuc }}
+                                </td>
+
+                                <td>
+                                    {{ product.soLuongBan }}
+                                </td>
+
+                                <td>
+                                    {{ "{:,.0f}".format(
+                                        product.doanhThu or 0
+                                    ) }} đ
+                                </td>
+
+                            </tr>
+
+                            {% else %}
+
+                            <tr>
+
+                                <td
+                                    colspan="5"
+                                    class="text-center"
+                                >
+                                    Không có dữ liệu.
+                                </td>
+
+                            </tr>
+
+                            {% endfor %}
+
+                        </tbody>
+
+                    </table>
+
+                </div>
+
+            </div>
+
+
+            <!-- DANH MỤC -->
+            <div class="dashboard-chart-card">
+
+                <h4>
+                    Doanh thu theo danh mục
+                </h4>
+
+                <canvas id="categoryChart"></canvas>
+
+            </div>
+
+        </div>
+
+        <!-- TỒN KHO -->
+        <div class="dashboard-table-card">
+
+            <div class="dashboard-table-header">
+
+                <h4>
+                    ⚠️ Sản phẩm tồn kho thấp
+                </h4>
+
+                <a
+                    href="{{ url_for('product_management') }}"
+                    class="btn-action"
+                >
+                    Quản lý tồn kho
+                </a>
+
+            </div>
+
+            <div class="table-responsive">
+
+                <table class="table">
+
+                    <thead>
+
+                        <tr>
+
+                            <th>
+                                STT
+                            </th>
+
+                            <th>
+                                Sản phẩm
+                            </th>
+
+                            <th>
+                                Tồn kho
+                            </th>
+
+                            <th>
+                                Tồn tối thiểu
+                            </th>
+
+                            <th>
+                                Trạng thái
+                            </th>
+
+                        </tr>
+
+                    </thead>
+
+                    <tbody>
+
+                        {% for product in low_stock_products %}
+
+                        <tr>
+
+                            <td>
+                                {{ loop.index }}
+                            </td>
+
+                            <td>
+                                {{ product.tenSanPham }}
+                            </td>
+
+                            <td class="low-stock">
+                                {{ product.soLuong }}
+                            </td>
+
+                            <td>
+                                {{ product.tonToiThieu }}
+                            </td>
+
+                            <td class="danger-text">
+                                Cần nhập thêm
+                            </td>
+
+                        </tr>
+
+                        {% else %}
+
+                        <tr>
+
+                            <td
+                                colspan="5"
+                                class="text-center"
+                            >
+                                Không có sản phẩm tồn kho thấp.
+                            </td>
+
+                        </tr>
+
+                        {% endfor %}
+
+                    </tbody>
+
+                </table>
+
+            </div>
+
+        </div>
+
+        <!-- KHÁCH HÀNG -->
+        <h3 class="report-section-title">
+            👥 Phân tích khách hàng
+        </h3>
+
+
+        <div class="dashboard-cards">
+
+
+            <div class="dashboard-card">
+
+                <div class="card-title">
+                    Khách hàng có mua hàng
+                </div>
+
+                <div class="card-value">
+                    {{ customer_statistics.total_customers }}
+                </div>
+
+            </div>
+
+
+            <div class="dashboard-card">
+
+                <div class="card-title">
+                    Khách hàng quay lại
+                </div>
+
+                <div class="card-value success-text">
+                    {{ customer_statistics.returning_customers }}
+                </div>
+
+            </div>
+
+
+            <div class="dashboard-card">
+
+                <div class="card-title">
+                    Khách hàng mua 1 lần
+                </div>
+
+                <div class="card-value">
+                    {{ customer_statistics.one_time_customers }}
+                </div>
+
+            </div>
+
+
+            <div class="dashboard-card">
+
+                <div class="card-title">
+                    Doanh thu từ khách hàng
+                </div>
+
+                <div class="card-value">
+
+                    {{ "{:,.0f}".format(
+                        customer_statistics.total_revenue or 0
+                    ) }} đ
+
+                </div>
+
+            </div>
+
+        </div>
+
+
+        <div class="report-grid">
+
+
+            <!-- TOP KHÁCH HÀNG -->
+            <div class="dashboard-table-card">
+
+                <h4>
+                    Khách hàng có giá trị mua cao
+                </h4>
+
+                <div class="table-responsive">
+
+                    <table class="table">
+
+                        <thead>
+
+                            <tr>
+
+                                <th>
+                                    Khách hàng
+                                </th>
+
+                                <th>
+                                    Số đơn
+                                </th>
+
+                                <th>
+                                    Tổng tiền
+                                </th>
+
+                            </tr>
+
+                        </thead>
+
+                        <tbody>
+
+                            {% for customer in top_customers %}
+
+                            <tr>
+
+                                <td>
+                                    {{ customer.name }}
+                                    <br>
+                                    <small>
+                                        {{ customer.dienThoai }}
+                                    </small>
+                                </td>
+
+                                <td>
+                                    {{ customer.soDon }}
+                                </td>
+
+                                <td>
+                                    {{ "{:,.0f}".format(
+                                        customer.tongTien or 0
+                                    ) }} đ
+                                </td>
+
+                            </tr>
+
+                            {% else %}
+
+                            <tr>
+
+                                <td
+                                    colspan="3"
+                                    class="text-center"
+                                >
+                                    Không có dữ liệu.
+                                </td>
+
+                            </tr>
+
+                            {% endfor %}
+
+                        </tbody>
+
+                    </table>
+
+                </div>
+
+            </div>
+
+
+            <!-- HÀNH VI -->
+            <div class="dashboard-chart-card">
+
+                <h4>
+                    Hành vi khách hàng
+                </h4>
+
+                <canvas id="behaviorChart"></canvas>
+
+            </div>
+
+        </div>
+
+        <!-- SẢN PHẨM ĐƯỢC XEM NHIỀU -->
+        <div class="dashboard-table-card">
+
+            <h4>
+                👀 Sản phẩm được xem nhiều
+            </h4>
+
+            <div class="table-responsive">
+
+                <table class="table">
+
+                    <thead>
+
+                        <tr>
+
+                            <th>
+                                STT
+                            </th>
+
+                            <th>
+                                Sản phẩm
+                            </th>
+
+                            <th>
+                                Lượt xem
+                            </th>
+
+                        </tr>
+
+                    </thead>
+
+                    <tbody>
+
+                        {% for product in most_viewed_products %}
+
+                        <tr>
+
+                            <td>
+                                {{ loop.index }}
+                            </td>
+
+                            <td>
+                                {{ product.tenSanPham }}
+                            </td>
+
+                            <td>
+                                {{ product.luotXem }}
+                            </td>
+
+                        </tr>
+
+                        {% else %}
+
+                        <tr>
+
+                            <td
+                                colspan="3"
+                                class="text-center"
+                            >
+                                Chưa có dữ liệu hành vi.
+                            </td>
+
+                        </tr>
+
+                        {% endfor %}
+
+                    </tbody>
+
+                </table>
+
+            </div>
+
+        </div>
+
+        <!-- THANH TOÁN -->
+        <h3 class="report-section-title">
+            💳 Phân tích thanh toán
+        </h3>
+
+        <div class="dashboard-table-card">
+
+            <div class="table-responsive">
+
+                <table class="table">
+
+                    <thead>
+
+                        <tr>
+
+                            <th>
+                                Phương thức
+                            </th>
+
+                            <th>
+                                Số đơn
+                            </th>
+
+                            <th>
+                                Doanh thu
+                            </th>
+
+                        </tr>
+
+                    </thead>
+
+                    <tbody>
+
+                        {% for payment in payment_data %}
+
+                        <tr>
+
+                            <td>
+                                {{ payment.method }}
+                            </td>
+
+                            <td>
+                                {{ payment.orders }}
+                            </td>
+
+                            <td>
+                                {{ "{:,.0f}".format(
+                                    payment.revenue or 0
+                                ) }} đ
+                            </td>
+
+                        </tr>
+
+                        {% else %}
+
+                        <tr>
+
+                            <td
+                                colspan="3"
+                                class="text-center"
+                            >
+                                Không có dữ liệu.
+                            </td>
+
+                        </tr>
+
+                        {% endfor %}
+
+                    </tbody>
+
+                </table>
+
+            </div>
+
+        </div>
+
+
+        <!-- APRIORI -->
+        <h3 class="report-section-title">
+            🧠 Data Mining - Association Rules
+        </h3>
+
+
+        <div class="dashboard-table-card">
+
+            <div class="dashboard-table-header">
+
+                <h4>
+                    Sản phẩm thường được mua cùng nhau
+                </h4>
+
+                <span class="rule-badge">
+                    Apriori
+                </span>
+
+            </div>
+
+
+            <div class="table-responsive">
+
+                <table class="table">
+
+                    <thead>
+
+                        <tr>
+
+                            <th>
+                                Sản phẩm A
+                            </th>
+
+                            <th>
+                                Sản phẩm B
+                            </th>
+
+                            <th>
+                                Support
+                            </th>
+
+                            <th>
+                                Confidence
+                            </th>
+
+                            <th>
+                                Lift
+                            </th>
+
+                        </tr>
+
+                    </thead>
+
+                    <tbody>
+
+                        {% for rule in association_rules %}
+
+                        <tr>
+
+                            <td>
+                                {{ rule.antecedent }}
+                            </td>
+
+                            <td>
+                                {{ rule.consequent }}
+                            </td>
+
+                            <td>
+                                <span class="metric-badge">
+                                    {{ rule.support }}%
+                                </span>
+                            </td>
+
+                            <td>
+                                <span class="metric-badge">
+                                    {{ rule.confidence }}%
+                                </span>
+                            </td>
+
+                            <td>
+
+                                <span class="rule-badge">
+
+                                    {{ rule.lift }}
+
+                                </span>
+
+                            </td>
+
+                        </tr>
+
+                        {% else %}
+
+                        <tr>
+
+                            <td
+                                colspan="5"
+                                class="text-center"
+                            >
+                                Chưa tìm thấy Association Rule.
+                            </td>
+
+                        </tr>
+
+                        {% endfor %}
+
+                    </tbody>
+
+                </table>
+
+            </div>
+
+        </div>
+
+        <!-- ĐƠN HÀNG HỦY -->
+        <div class="dashboard-table-card">
+
+            <div class="dashboard-table-header">
+
+                <h4>
+                    ❌ Đơn hàng đã hủy
+                </h4>
+
+                <span class="danger-text">
+                    {{ statistics.cancelled_orders }}
+                    đơn
+                </span>
+
+            </div>
+
+
+            <div class="table-responsive">
+
+                <table class="table">
+
+                    <thead>
+
+                        <tr>
+
+                            <th>
+                                Mã đơn
+                            </th>
+
+                            <th>
+                                Khách hàng
+                            </th>
+
+                            <th>
+                                Ngày đặt
+                            </th>
+
+                            <th>
+                                Giá trị
+                            </th>
+
+                        </tr>
+
+                    </thead>
+
+                    <tbody>
+
+                        {% for order in cancelled_orders %}
+
+                        <tr>
+
+                            <td>
+                                {{ order.maDonHang }}
+                            </td>
+
+                            <td>
+                                {{ order.khachHangRef.dienThoai }}
+                            </td>
+
+                            <td>
+                                {{ order.ngayDat.strftime(
+                                    "%d/%m/%Y %H:%M"
+                                ) }}
+                            </td>
+
+                            <td>
+                                {{ "{:,.0f}".format(
+                                    order.tongTien or 0
+                                ) }} đ
+                            </td>
+
+                        </tr>
+
+                        {% else %}
+
+                        <tr>
+
+                            <td
+                                colspan="4"
+                                class="text-center"
+                            >
+                                Không có đơn hủy.
+                            </td>
+
+                        </tr>
+
+                        {% endfor %}
+
+                    </tbody>
+
+                </table>
+
+            </div>
+
+        </div>
+
+        <!-- ĐƠN HÀNG GẦN NHẤT -->
+        <div class="dashboard-table-card">
+
+            <div class="dashboard-table-header">
+
+                <h4>
+                    📦 Đơn hàng gần nhất
+                </h4>
+
+                <a
+                    href="{{ url_for('order_management') }}"
+                    class="btn-action"
+                >
+                    Xem tất cả
+                </a>
+
+            </div>
+
+
+            <div class="table-responsive">
+
+                <table class="table">
+
+                    <thead>
+
+                        <tr>
+
+                            <th>
+                                Mã đơn
+                            </th>
+
+                            <th>
+                                SĐT
+                            </th>
+
+                            <th>
+                                Ngày đặt
+                            </th>
+
+                            <th>
+                                Tổng tiền
+                            </th>
+
+                            <th>
+                                Trạng thái
+                            </th>
+
+                        </tr>
+
+                    </thead>
+
+                    <tbody>
+
+                        {% for order in recent_orders %}
+
+                        <tr>
+
+                            <td>
+                                {{ order.maDonHang }}
+                            </td>
+
+                            <td>
+                                {{ order.khachHangRef.dienThoai }}
+                            </td>
+
+                            <td>
+                                {{ order.ngayDat.strftime(
+                                    "%d/%m/%Y %H:%M"
+                                ) }}
+                            </td>
+
+                            <td>
+                                {{ "{:,.0f}".format(
+                                    order.tongTien or 0
+                                ) }} đ
+                            </td>
+
+                            <td>
+
+                                <span
+                                    class="status-badge status-active"
+                                >
+                                    {{ order.trangThai }}
+                                </span>
+
+                            </td>
+
+                        </tr>
+
+                        {% else %}
+
+                        <tr>
+
+                            <td
+                                colspan="5"
+                                class="text-center"
+                            >
+                                Không có đơn hàng.
+                            </td>
+
+                        </tr>
+
+                        {% endfor %}
+
+                    </tbody>
+
+                </table>
+
+            </div>
+
+        </div>
+
+    </main>
+
+</div>
+
+
+{% endblock %}
+
+
+{% block scripts %}
+
+<script
+    src="https://cdn.jsdelivr.net/npm/chart.js"
+></script>
+
+
+<script>
+
+    // =====================================================
+    // DATA TỪ FLASK
+    // =====================================================
+
+    const revenueData =
+        {{ revenue_data | tojson }};
+
+    const orderStatusData =
+        {{ order_status_data | tojson }};
+
+    const categoryData =
+        {{ category_data | tojson }};
+
+    const behaviorData =
+        {{ behavior_data | tojson }};
+
+
+    // =====================================================
+    // HIỂN THỊ / ẨN CUSTOM DATE
+    // =====================================================
+
+    function toggleCustomDate() {
+
+        const period =
+            document.getElementById(
+                "period"
+            ).value;
+
+        const start =
+            document.getElementById(
+                "custom-date"
+            );
+
+        const end =
+            document.getElementById(
+                "custom-date-end"
+            );
+
+        if (period === "custom") {
+
+            start.style.display = "flex";
+            end.style.display = "flex";
+
+        } else {
+
+            start.style.display = "none";
+            end.style.display = "none";
+
+        }
+    }
+
+    toggleCustomDate();
+
+
+    // =====================================================
+    // DOANH THU
+    // =====================================================
+
+    new Chart(
+        document.getElementById(
+            "revenueChart"
+        ),
+        {
+
+            type: "line",
+
+            data: {
+
+                labels:
+                    revenueData.map(
+                        item => item.date
+                    ),
+
+                datasets: [
+
+                    {
+                        label: "Doanh thu",
+
+                        data:
+                            revenueData.map(
+                                item =>
+                                    item.revenue
+                            ),
+
+                        tension: 0.3,
+
+                        fill: true
+                    }
+
+                ]
+
+            },
+
+            options: {
+
+                responsive: true,
+
+                maintainAspectRatio: false,
+
+                plugins: {
+
+                    tooltip: {
+
+                        callbacks: {
+
+                            label:
+                                function(context) {
+
+                                    return (
+                                        context.parsed.y
+                                        .toLocaleString(
+                                            "vi-VN"
+                                        )
+                                        + " đ"
+                                    );
+
+                                }
+
+                        }
+
+                    }
+
+                },
+
+                scales: {
+
+                    y: {
+
+                        beginAtZero: true,
+
+                        ticks: {
+
+                            callback:
+                                function(value) {
+
+                                    return (
+                                        Number(value)
+                                        .toLocaleString(
+                                            "vi-VN"
+                                        )
+                                        + " đ"
+                                    );
+
+                                }
+
+                        }
+
+                    }
+
+                }
+
+            }
+
+        }
+    );
+
+
+    // =====================================================
+    // TRẠNG THÁI ĐƠN
+    // =====================================================
+
+    new Chart(
+        document.getElementById(
+            "orderStatusChart"
+        ),
+        {
+
+            type: "doughnut",
+
+            data: {
+
+                labels:
+                    orderStatusData.map(
+                        item => item.name
+                    ),
+
+                datasets: [
+
+                    {
+
+                        data:
+                            orderStatusData.map(
+                                item =>
+                                    item.count
+                            )
+
+                    }
+
+                ]
+
+            },
+
+            options: {
+
+                responsive: true,
+
+                maintainAspectRatio: false
+
+            }
+
+        }
+    );
+
+
+    // =====================================================
+    // DANH MỤC
+    // =====================================================
+
+    new Chart(
+        document.getElementById(
+            "categoryChart"
+        ),
+        {
+
+            type: "bar",
+
+            data: {
+
+                labels:
+                    categoryData.map(
+                        item => item.name
+                    ),
+
+                datasets: [
+
+                    {
+
+                        label:
+                            "Doanh thu",
+
+                        data:
+                            categoryData.map(
+                                item =>
+                                    item.revenue
+                            )
+
+                    }
+
+                ]
+
+            },
+
+            options: {
+
+                responsive: true,
+
+                maintainAspectRatio: false,
+
+                scales: {
+
+                    y: {
+
+                        beginAtZero: true
+
+                    }
+
+                }
+
+            }
+
+        }
+    );
+
+
+    // =====================================================
+    // HÀNH VI
+    // =====================================================
+
+    new Chart(
+        document.getElementById(
+            "behaviorChart"
+        ),
+        {
+
+            type: "bar",
+
+            data: {
+
+                labels:
+                    behaviorData.map(
+                        item => item.type
+                    ),
+
+                datasets: [
+
+                    {
+
+                        label:
+                            "Số lần thực hiện",
+
+                        data:
+                            behaviorData.map(
+                                item =>
+                                    item.count
+                            )
+
+                    }
+
+                ]
+
+            },
+
+            options: {
+
+                responsive: true,
+
+                maintainAspectRatio: false,
+
+                scales: {
+
+                    y: {
+
+                        beginAtZero: true,
+
+                        ticks: {
+
+                            precision: 0
+
+                        }
+
+                    }
+
+                }
+
+            }
+
+        }
+    );
+
+</script>
+
+<script>
+
+    const pendingOrdersUrl =
+        "{{ url_for('pending_orders') }}";
+
+</script>
+
+<script
+    src="{{ url_for(
+        'static',
+        filename='js/admin.js'
+    ) }}"
+></script>
+
+{% endblock %}
