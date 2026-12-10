@@ -2,7 +2,6 @@
 
 {% block content %}
 <link href="{{ url_for('static', filename='css/cart.css') }}?v=1.5" rel="stylesheet">
-<script src="{{ url_for('static', filename='js/cart.js') }}"></script>
 <div class="app-container">
     <main class="main-content-cart">
         <div class="container-fluid">
@@ -36,8 +35,13 @@
                             </div>
                             <div class="col-2 text-center fw-bold">{{ "{:,.0f}".format(item.price) }} VNĐ</div>
                             <div class="col-3 d-flex align-items-center">
-                                <input class=" form-control" min="1" onblur="updateCart('{{item.id}}', this)"
-                                       type="number" value="{{item.quantity}}"/>
+                                <input class="form-control"
+                                       type="number"
+                                       min="1"
+                                       step="1"
+                                       value="{{ item.quantity }}"
+                                       data-original-quantity="{{ item.quantity }}"
+                                       onblur="updateCart('{{ item.id }}', this)"/>
                             </div>
                             <div class="col-1 d-flex align-items-center">
                                 <input class=" btn btn-danger" onclick="deleteCart('{{item.id}}')"
@@ -113,5 +117,6 @@
         </div>
     </main>
 </div>
+<script src="{{ url_for('static', filename='js/cart.js') }}"></script>
 {% endblock %}
 

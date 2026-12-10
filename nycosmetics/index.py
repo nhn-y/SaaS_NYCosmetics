@@ -7,31 +7,16 @@ import cloudinary.uploader
 from datetime import datetime
 from flask import render_template, session, request, jsonify, redirect, url_for, current_app, flash
 from flask_login import current_user, login_user, logout_user, login_required
-from flask_mail import Message, Mail
+from flask_mail import Message
 from werkzeug.security import generate_password_hash
-from nycosmetics import app, db, dao, login
+from nycosmetics import app, db, dao, login, mail
 from nycosmetics.dao import restore_order_stock, get_allowed_order_statuses, upload_product_image
 from nycosmetics.models import DonHang, ChiTietDonHang, UserRole, User, NhanVien, Admin, SanPham
 from nycosmetics.data_mining.recommendation_service import get_recommendations
 
-mail = Mail()
 otp_storage = {}
 
-
 def register_routes(app):
-    global mail
-    app.config['MAIL_SERVER'] = 'smtp.gmail.com'
-    app.config['MAIL_PORT'] = 587
-    app.config['MAIL_USE_TLS'] = True
-    app.config['MAIL_USERNAME'] = 'nhuy06022005@gmail.com'
-    app.config['MAIL_PASSWORD'] = 'dzfn wfqh jqbf zscn'
-    app.config['MAIL_DEFAULT_SENDER'] = 'nhuy06022005@gmail.com'
-    app.config["BANK_ID"] = "970422" #MB Bank
-    app.config["BANK_ACCOUNT"] = "0362966599"
-    app.config["BANK_ACCOUNT_NAME"] = "NGUYEN HUYNH NHU Y"
-    mail.init_app(app)
-
-    # mail = Mail(app)
 
     # TRANG CHỦ
     @app.route("/")
@@ -302,7 +287,6 @@ def register_routes(app):
         )
 
     @app.route("/api/cart", methods=["POST"])
-    @app.route("/api/cart", methods=["POST"])
     def add_to_cart():
         if not current_user.is_authenticated:
             return jsonify({
@@ -394,15 +378,107 @@ def register_routes(app):
             "total_price": total_price
         })
 
-    @app.route("/api/cart/<ma_san_pham>", methods=["DELETE"])
-    def delete_cart(ma_san_pham):
+
+    @app.route("/api/cart/<ma_san_pham>", methods=["PUT"])
+    @login_required
+    def update_cart(ma_san_pham):
+        data = request.get_json(silent=True) or {}
         cart = session.get("cart", {})
 
-        if ma_san_pham in cart:
-            del cart[ma_san_pham]
-            session["cart"] = cart
+        ma_san_pham = str(ma_san_pham)
 
-        return {"success": True}
+        if ma_san_pham not in cart:
+            return jsonify({
+                "success": False,
+                "message": "Sản phẩm không tồn tại trong giỏ hàng!"
+            }), 404
+
+        try:
+            quantity = int(data.get("quantity"))
+        except (ValueError, TypeError):
+            return jsonify({
+                "success": False,
+                "message": "Số lượng không hợp lệ!"
+            }), 400
+
+        if quantity < 1:
+            return jsonify({
+                "success": False,
+                "message": "Số lượng phải lớn hơn 0!"
+            }), 400
+
+        product = SanPham.query.filter_by(
+            maSanPham=ma_san_pham
+        ).first()
+
+        if not product:
+            return jsonify({
+                "success": False,
+                "message": "Không tìm thấy sản phẩm!"
+            }), 404
+
+        if not product.trangThai:
+            return jsonify({
+                "success": False,
+                "message": "Sản phẩm đã ngừng kinh doanh!"
+            }), 400
+
+        if quantity > int(product.soLuong or 0):
+            return jsonify({
+                "success": False,
+                "message": f"Số lượng vượt quá tồn kho ({product.soLuong})!"
+            }), 400
+
+        cart[ma_san_pham]["quantity"] = quantity
+        session["cart"] = cart
+        session.modified = True
+
+        total_quantity = sum(
+            int(item["quantity"]) for item in cart.values()
+        )
+        total_price = sum(
+            float(item["price"]) * int(item["quantity"])
+            for item in cart.values()
+        )
+
+        return jsonify({
+            "success": True,
+            "message": "Đã cập nhật giỏ hàng!",
+            "total_quantity": total_quantity,
+            "total_price": total_price
+        })
+
+
+
+    @app.route("/api/cart/<ma_san_pham>", methods=["DELETE"])
+    @login_required
+    def delete_cart(ma_san_pham):
+        cart = session.get("cart", {})
+        ma_san_pham = str(ma_san_pham)
+
+        if ma_san_pham not in cart:
+            return jsonify({
+                "success": False,
+                "message": "Sản phẩm không tồn tại trong giỏ hàng!"
+            }), 404
+
+        del cart[ma_san_pham]
+        session["cart"] = cart
+        session.modified = True
+
+        total_quantity = sum(
+            int(item["quantity"]) for item in cart.values()
+        )
+        total_price = sum(
+            float(item["price"]) * int(item["quantity"])
+            for item in cart.values()
+        )
+
+        return jsonify({
+            "success": True,
+            "total_quantity": total_quantity,
+            "total_price": total_price
+        })
 
     @app.route("/api/checkout", methods=["POST"])
     @login_required
@@ -2586,8 +2662,7 @@ def register_routes(app):
 def get_user(user_id):
     return dao.get_user_by_userid(int(user_id))
 
-
+# Đăng ký routes khi module được import
+register_routes(app)
 if __name__ == "__main__":
-    register_routes(app=app)
-
     app.run(debug=True)

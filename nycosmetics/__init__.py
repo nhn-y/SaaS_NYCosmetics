@@ -1,24 +1,35 @@
+import os
+import cloudinary
+from dotenv import load_dotenv
 from flask import Flask
 from flask_sqlalchemy import SQLAlchemy
 from flask_login import LoginManager
 from flask_mail import Mail
-import cloudinary
 
+# Đọc file .env nằm ở thư mục gốc project
+BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+ENV_PATH = os.path.join(BASE_DIR, ".env")
+load_dotenv(ENV_PATH)
+
+# Import cấu hình sau khi đã đọc .env
+from nycosmetics.config import Config
 
 app = Flask(__name__)
-app.config["SQLALCHEMY_DATABASE_URI"] = "mysql+pymysql://root:admin%40123@localhost/nycosmeticsdb?charset=utf8mb4"
-app.config["PAGE_SIZE"]=4
-app.config["SQLALCHEMY_TRACK_MODIFICATIONS"] = True
-# app.config['CART_KEY'] = 'cart'
+
+# Nạp cấu hình
+app.config.from_object(Config)
+
 db = SQLAlchemy(app)
-
-cloudinary.config(cloud_name='ddxrieh4l',
-                  api_key='179483865123425',
-                  api_secret='rWekQaukpy0Fxp9jDA3DMF1AMt8')
-
-app.secret_key = "7f9c2e8a4b1d6f0c9e3a7b5d2f8c1e6a"
 
 login = LoginManager(app)
 login.login_view = "user_login"
 login.login_message = "Vui lòng đăng nhập để sử dụng chức năng này!"
 login.login_message_category = "warning"
+
+mail = Mail(app)
+
+cloudinary.config(
+    cloud_name=app.config["CLOUDINARY_CLOUD_NAME"],
+    api_key=app.config["CLOUDINARY_API_KEY"],
+    api_secret=app.config["CLOUDINARY_API_SECRET"]
+)
