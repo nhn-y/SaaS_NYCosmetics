@@ -5,7 +5,7 @@ import re
 import cloudinary
 import cloudinary.uploader
 from datetime import datetime
-from flask import render_template, session, request, jsonify, redirect, url_for, current_app, flash
+from flask import render_template, session, request, jsonify, redirect, url_for, current_app, flash, g, abort
 from flask_login import current_user, login_user, logout_user, login_required
 from flask_mail import Message
 from werkzeug.security import generate_password_hash
@@ -17,9 +17,56 @@ from nycosmetics.data_mining.recommendation_service import get_recommendations
 otp_storage = {}
 
 def register_routes(app):
+    # Moi cua hang dung chung codebase nhung co URL rieng theo slug:
+    # /<store_slug>/..., vi du /nycosmetics/login.
+    def tenant_route(rule, **options):
+        def decorator(view_func):
+            # Dang ky route co tenant slug; khong dang ky route cua hang o root.
+            prefixed_rule = f"/<store_slug>{rule}" if rule != "/" else "/<store_slug>/"
+            return app.route(prefixed_rule, **options)(view_func)
+        return decorator
+
+    @app.url_value_preprocessor
+    def resolve_store_slug(endpoint, values):
+        store_slug = (values or {}).pop("store_slug", None)
+        if not store_slug:
+            g.cua_hang_id = None
+            g.cua_hang = None
+            return
+        store = dao.get_store_by_slug(store_slug)
+        # Chi phuc vu cua hang da kich hoat hoac het han o che do chi-doc.
+        if not store or store.trang_thai not in ("ACTIVE", "READ_ONLY"):
+            abort(404)
+        g.cua_hang = store
+        g.cua_hang_id = store.id
+
+    @app.before_request
+    def prevent_cross_store_session():
+        """Khong cho tai khoan SaaS/Platform hoac tenant khac vao storefront."""
+        store_id = getattr(g, 'cua_hang_id', None)
+        if store_id is None or not current_user.is_authenticated:
+            return
+
+        user_store_id = getattr(current_user, 'cua_hang_id', None)
+        # Storefront chi chap nhan tai khoan User thuoc dung cua hang.
+        # AdminNYSaaS/TaiKhoanSaaS khong co cua_hang_id nen cung bi tu choi.
+        if user_store_id is None or int(user_store_id) != int(store_id):
+            logout_user()
+            session.clear()
+            abort(403)
+
+    @app.url_defaults
+    def inject_store_slug(endpoint, values):
+        """Tu dong them slug vao URL storefront, khong them vao static/root SaaS."""
+        store = getattr(g, "cua_hang", None)
+        if not store or endpoint == 'static' or endpoint.startswith('saas.') or endpoint.startswith('platform.'):
+            return
+        if values is not None and "store_slug" not in values:
+            values["store_slug"] = store.slug
+
 
     # TRANG CHỦ
-    @app.route("/")
+    @tenant_route("/")
     def index():
         page = request.args.get("page", 1, type=int)
         cate_id = request.args.get("category_id")
@@ -66,7 +113,7 @@ def register_routes(app):
             total_quantity=total_quantity
         )
 
-    @app.route("/product/<string:product_name>")
+    @tenant_route("/product/<string:product_name>")
     def product_detail(product_name):
         product = dao.get_product_by_name(product_name)
 
@@ -91,27 +138,35 @@ def register_routes(app):
         if user_id is not None:
             dao.add_behavior(current_user.id, product.maSanPham,"XEM")
 
+        cart = session.get("cart", {})
+
+        total_quantity = sum(
+            int(item.get("quantity", 0))
+            for item in cart.values()
+        )
+
         return render_template(
             "customer/product_detail.html",
             product=product,
-            recommended_products=recommended_products
+            recommended_products=recommended_products,
+            total_quantity=total_quantity
         )
 
     # LOGIN
-    @app.route("/login", methods=['GET', 'POST'])
+    @tenant_route("/login", methods=['GET', 'POST'])
     def user_login():
         if current_user.is_authenticated:
-            return redirect('/admin' if int(current_user.userRole) in [1, 2] else '/')
+            return redirect(url_for('admin') if int(current_user.userRole) in [1, 2] else url_for('index'))
         err_msg = None
         if request.method == 'POST':
             user = dao.auth_user(request.form.get("role"), request.form.get("username"), request.form.get("password"))
             if user:
                 login_user(user)
-                return redirect('/admin' if int(user.userRole) in [1, 2] else '/')
+                return redirect(url_for('admin') if int(user.userRole) in [1, 2] else url_for('index'))
             err_msg = "Sai tài khoản hoặc mật khẩu!"
         return render_template("login.html", err_msg=err_msg)
 
-    @app.route("/register", methods=['get', 'post'])
+    @tenant_route("/register", methods=['get', 'post'])
     def register():
         err_msg = None
         current_date = datetime.now().strftime("%Y-%m-%d")
@@ -180,7 +235,7 @@ def register_routes(app):
                     try:
                         dao.add_user(name=name, username=username, password=password, email=email, dienThoai=dienThoai,
                                      avatar=path_file, gioiTinh=gioiTinh, ngaySinh=ngaySinhDate, diaChi=diaChi)
-                        return redirect('/login')
+                        return redirect(url_for('user_login'))
 
                     except Exception as e:
                         print("Lỗi đăng ký:", e)
@@ -188,12 +243,12 @@ def register_routes(app):
                         err_msg = "Hệ thống đang có lỗi! Vui lòng quay lại sau!"
         return render_template("register.html", err_msg=err_msg, current_date=current_date)
 
-    @app.route('/logout')
+    @tenant_route('/logout')
     def user_logout():
         logout_user()
-        return redirect('/')
+        return redirect(url_for('index'))
 
-    @app.route('/api/send-otp', methods=['POST'])
+    @tenant_route('/api/send-otp', methods=['POST'])
     def send_otp():
         data = request.json
         username = data.get('username')
@@ -238,7 +293,7 @@ def register_routes(app):
             return jsonify({"success": False, "message": "Lỗi hệ thống khi gửi mail. Thử lại sau nhé!"})
 
     # Api xác nhận OTP và đổi mật khẩu
-    @app.route('/api/verify-reset', methods=['POST'])
+    @tenant_route('/api/verify-reset', methods=['POST'])
     def verify_reset():
         data = request.get_json()
         email = data.get('email')
@@ -264,7 +319,7 @@ def register_routes(app):
         else:
             return jsonify({'success': False, 'message': 'Lỗi hệ thống khi cập nhật mật khẩu.'})
 
-    @app.route("/cart")
+    @tenant_route("/cart")
     @login_required
     def cart():
         cart = session.get("cart", {})
@@ -286,7 +341,7 @@ def register_routes(app):
             total_price=total_price
         )
 
-    @app.route("/api/cart", methods=["POST"])
+    @tenant_route("/api/cart", methods=["POST"])
     def add_to_cart():
         if not current_user.is_authenticated:
             return jsonify({
@@ -294,15 +349,17 @@ def register_routes(app):
                 "message": "Vui lòng đăng nhập để thêm sản phẩm vào giỏ hàng!"
             }), 401
 
-        data = request.json or {}
+        data = request.get_json(silent=True) or {}
 
         maSanPham = data.get("maSanPham")
 
-        if not maSanPham:
+        if maSanPham is None or str(maSanPham).strip() == "":
             return jsonify({
                 "status": 400,
                 "message": "Không tìm thấy sản phẩm!"
             }), 400
+
+        maSanPham = str(maSanPham).strip()
 
         product = SanPham.query.filter(
             SanPham.maSanPham == maSanPham
@@ -347,7 +404,7 @@ def register_routes(app):
                 "name": product.tenSanPham,
                 "price": float(product.giaBan),
                 "image": product.hinhAnh,
-                "category_id": product.maDanhMuc,
+                "category_id": product.danhMuc_id,
                 "quantity": 1
             }
 
@@ -365,11 +422,14 @@ def register_routes(app):
         )
 
         # LƯU HÀNH VI
-        dao.add_behavior(
-            current_user.id,
-            maSanPham,
-            "THEM_GIO_HANG"
-        )
+        try:
+            dao.add_behavior(
+                current_user.id,
+                maSanPham,
+                "THEM_GIO_HANG"
+            )
+        except Exception as e:
+            print("Lỗi ghi nhận hành vi thêm giỏ hàng:", repr(e))
 
         return jsonify({
             "status": 200,
@@ -379,7 +439,7 @@ def register_routes(app):
         })
 
 
-    @app.route("/api/cart/<ma_san_pham>", methods=["PUT"])
+    @tenant_route("/api/cart/<ma_san_pham>", methods=["PUT"])
     @login_required
     def update_cart(ma_san_pham):
         data = request.get_json(silent=True) or {}
@@ -450,7 +510,7 @@ def register_routes(app):
 
 
 
-    @app.route("/api/cart/<ma_san_pham>", methods=["DELETE"])
+    @tenant_route("/api/cart/<ma_san_pham>", methods=["DELETE"])
     @login_required
     def delete_cart(ma_san_pham):
         cart = session.get("cart", {})
@@ -480,7 +540,7 @@ def register_routes(app):
             "total_price": total_price
         })
 
-    @app.route("/api/checkout", methods=["POST"])
+    @tenant_route("/api/checkout", methods=["POST"])
     @login_required
     def checkout():
         data = request.get_json()
@@ -558,8 +618,9 @@ def register_routes(app):
 
             # TẠO ĐƠN HÀNG
             don_hang = DonHang(
+                cua_hang_id=g.cua_hang.id,
                 maDonHang=ma_don_hang,
-                maKhachHang=current_user.maKhachHang,
+                khach_hang_id=current_user.id,
                 ngayDat=datetime.now(),
                 tongTien=tong_tien,
                 trangThai="ChoXacNhan",
@@ -571,17 +632,25 @@ def register_routes(app):
 
             # CHI TIẾT ĐƠN HÀNG
             for item in cart.values():
-                chi_tiet = ChiTietDonHang(
-                    maDonHang=ma_don_hang,
-                    maSanPham=item["id"],
-                    soLuong=item["quantity"],
-                    donGia=item["price"],
-                    thanhTien=(
-                            float(item["price"])
-                            * int(item["quantity"])
+                product = dao.get_product_by_id(item["id"], g.cua_hang.id)
+
+                if not product:
+                    raise Exception(
+                        f"Không tìm thấy sản phẩm {item['id']}!"
                     )
+                so_luong = int(item["quantity"])
+                don_gia = float(item["price"])
+
+                chi_tiet = ChiTietDonHang(
+                    cua_hang_id=g.cua_hang.id,
+                    don_hang_id=don_hang.id,
+                    san_pham_id=product.id,
+                    soLuong=so_luong,
+                    donGia=don_gia,
+                    thanhTien=don_gia * so_luong
                 )
-                db.session.add(chi_tiet)
+
+            db.session.add(chi_tiet)
             db.session.commit()
 
             # XÓA GIỎ HÀNG
@@ -614,7 +683,7 @@ def register_routes(app):
                 "message": "Không thể tạo đơn hàng!"
             })
 
-    @app.route("/payment/<ma_don_hang>")
+    @tenant_route("/payment/<ma_don_hang>")
     @login_required
     def payment(ma_don_hang):
         don_hang = dao.get_order_by_id(ma_don_hang)
@@ -646,7 +715,7 @@ def register_routes(app):
             noi_dung=noi_dung
         )
 
-    @app.route(
+    @tenant_route(
         "/api/orders/<ma_don_hang>/cancel",
         methods=["POST"]
     )
@@ -655,7 +724,8 @@ def register_routes(app):
 
         order = DonHang.query.filter(
             DonHang.maDonHang == ma_don_hang,
-            DonHang.maKhachHang == current_user.maKhachHang
+            DonHang.khach_hang_id == current_user.id,
+            DonHang.cua_hang_id == g.cua_hang.id
         ).first()
 
         if not order:
@@ -683,12 +753,13 @@ def register_routes(app):
         }
 
 
-    @app.route("/lich-su-mua-hang")
+    @tenant_route("/lich-su-mua-hang")
     @login_required
     def purchase_history():
 
         orders = DonHang.query.filter(
-            DonHang.maKhachHang == current_user.maKhachHang
+            DonHang.khach_hang_id == current_user.id,
+            DonHang.cua_hang_id == g.cua_hang.id
         ).order_by(
             DonHang.ngayDat.desc()
         ).all()
@@ -698,13 +769,14 @@ def register_routes(app):
             orders=orders
         )
 
-    @app.route("/chi-tiet-don-hang/<ma_don_hang>")
+    @tenant_route("/chi-tiet-don-hang/<ma_don_hang>")
     @login_required
     def order_detail(ma_don_hang):
 
         order = DonHang.query.filter(
             DonHang.maDonHang == ma_don_hang,
-            DonHang.maKhachHang == current_user.maKhachHang
+            DonHang.khach_hang_id == current_user.id,
+            DonHang.cua_hang_id == g.cua_hang.id
         ).first()
 
         if not order:
@@ -725,7 +797,7 @@ def register_routes(app):
     # ADMIN - THỐNG KÊ BÁO CÁO
     # =========================================================
 
-    @app.route("/admin")
+    @tenant_route("/admin")
     @login_required
     def admin():
         if int(current_user.userRole) not in [1, 2]:
@@ -921,7 +993,7 @@ def register_routes(app):
             low_stock_count=low_stock_count
         )
 
-    @app.route("/admin/tai-khoan")
+    @tenant_route("/admin/tai-khoan")
     @login_required
     def account_management():
         if current_user.userRole != UserRole.ADMIN:
@@ -979,7 +1051,7 @@ def register_routes(app):
             total_pages=total_pages
         )
 
-    @app.route(
+    @tenant_route(
         "/admin/tai-khoan/them",
         methods=["GET", "POST"]
     )
@@ -1226,7 +1298,7 @@ def register_routes(app):
             "admin/them_tai_khoan.html"
         )
 
-    @app.route(
+    @tenant_route(
         "/admin/tai-khoan/sua/<int:user_id>",
         methods=["GET", "POST"]
     )
@@ -1455,7 +1527,7 @@ def register_routes(app):
             user=user
         )
 # TẠO ĐƠN HÀNG
-    @app.route("/admin/gio-hang")
+    @tenant_route("/admin/gio-hang")
     @login_required
     def staff_cart():
         cart = session.get(
@@ -1484,7 +1556,7 @@ def register_routes(app):
             total_price=total_price
         )
 
-    @app.route("/admin/tao-don-hang")
+    @tenant_route("/admin/tao-don-hang")
     @login_required
     def create_staff_order():
         page = request.args.get("page", 1, type=int)
@@ -1532,7 +1604,7 @@ def register_routes(app):
             total_quantity=total_quantity
         )
 
-    @app.route("/admin/chi-tiet-san-pham/<ma_san_pham>")
+    @tenant_route("/admin/chi-tiet-san-pham/<ma_san_pham>")
     @login_required
     def admin_product_detail(ma_san_pham):
         product = dao.get_product_by_id(ma_san_pham)
@@ -1559,21 +1631,25 @@ def register_routes(app):
             recommended_products=recommended_products
         )
 
-    @app.route("/api/admin/cart", methods=["POST"])
+    @tenant_route("/api/admin/cart", methods=["POST"])
     @login_required
     def add_staff_cart():
 
-        data = request.get_json()
+        data = request.get_json(silent=True) or {}
 
         product_id = data.get("id")
 
-        if not product_id:
+        if product_id is None:
             return jsonify({
                 "status": 400,
                 "message": "Không xác định được sản phẩm!"
             }), 400
 
-        product = SanPham.query.get(product_id)
+        # Tìm sản phẩm theo ID và cửa hàng hiện tại
+        product = dao.get_product_by_id(
+            product_id,
+            g.cua_hang.id
+        )
 
         if not product:
             return jsonify({
@@ -1594,12 +1670,10 @@ def register_routes(app):
             }), 400
 
         cart = session.get("staff_cart", {})
-
-        product_id = str(product_id)
+        product_id = str(product.id)
 
         if product_id in cart:
 
-            # Không cho thêm vượt quá tồn kho
             if cart[product_id]["quantity"] >= product.soLuong:
                 return jsonify({
                     "status": 400,
@@ -1611,11 +1685,11 @@ def register_routes(app):
         else:
 
             cart[product_id] = {
-                "id": product_id,
+                "id": product.id,
                 "name": product.tenSanPham,
                 "price": float(product.giaBan),
                 "image": product.hinhAnh,
-                "category_id": product.maDanhMuc,
+                "category_id": product.danhMuc_id,
                 "quantity": 1
             }
 
@@ -1626,16 +1700,25 @@ def register_routes(app):
             item["quantity"]
             for item in cart.values()
         )
-        # Ghi nhận hành vi THEM_GIO_HANG
-        dao.add_behavior(current_user.id, product.maSanPham,"THEM_GIO_HANG")
+
+        # Ghi nhận hành vi thêm vào giỏ hàng
+        try:
+            dao.add_behavior(
+                current_user.id,
+                product.id,
+                "THEM_GIO_HANG",
+                cua_hang_id=g.cua_hang.id
+            )
+        except Exception as e:
+            print("Lỗi ghi nhận hành vi thêm giỏ hàng:", repr(e))
 
         return jsonify({
             "status": 200,
             "message": "Đã thêm sản phẩm vào đơn!",
             "total_quantity": total_quantity
-        })
+        }), 200
 
-    @app.route("/admin/api/cart/update", methods=["POST"])
+    @tenant_route("/admin/api/cart/update", methods=["POST"])
     @login_required
     def update_staff_cart():
 
@@ -1667,7 +1750,7 @@ def register_routes(app):
             "success": True
         })
 
-    @app.route("/admin/api/cart/delete", methods=["POST"])
+    @tenant_route("/admin/api/cart/delete", methods=["POST"])
     @login_required
     def delete_staff_cart():
 
@@ -1687,7 +1770,7 @@ def register_routes(app):
             "success": True
         })
 
-    @app.route("/api/admin/find-customer")
+    @tenant_route("/api/admin/find-customer")
     @login_required
     def find_staff_customer():
         phone = request.args.get("phone")
@@ -1743,7 +1826,7 @@ def register_routes(app):
 
     from urllib.parse import quote
 
-    @app.route("/admin/thanh-toan-qr")
+    @tenant_route("/admin/thanh-toan-qr")
     @login_required
     def staff_payment_qr():
         cart = session.get("staff_cart", {})
@@ -1778,7 +1861,7 @@ def register_routes(app):
             noi_dung=noi_dung
         )
 
-    @app.route("/admin/xuat-hoa-don")
+    @tenant_route("/admin/xuat-hoa-don")
     @login_required
     def export_staff_invoice():
         if current_user.userRole not in (UserRole.NHAN_VIEN, UserRole.ADMIN):
@@ -1787,6 +1870,26 @@ def register_routes(app):
                 "danger"
             )
             return redirect(url_for("admin"))
+
+        # Kiểm tra tài khoản có thuộc cửa hàng hiện tại không
+        if current_user.cua_hang_id != g.cua_hang.id:
+            flash("Tài khoản không thuộc cửa hàng hiện tại.", "danger")
+            return redirect(url_for("..."))
+
+        # Xác định nhân viên thực hiện đơn hàng
+        if current_user.type == "nhanVien":
+            if not current_user.trangThai:
+                flash("Tài khoản nhân viên đã bị khóa.", "danger")
+                return redirect(url_for("..."))
+
+            nhan_vien_id = current_user.id
+
+        elif current_user.type == "admin":
+            nhan_vien_id = None
+
+        else:
+            flash("Bạn không có quyền thực hiện chức năng này.", "danger")
+            return redirect(url_for("..."))
 
         # LẤY GIỎ HÀNG NHÂN VIÊN
         cart = session.get("staff_cart", {})
@@ -1873,8 +1976,10 @@ def register_routes(app):
 
             # TẠO ĐƠN HÀNG
             don_hang = DonHang(
+                cua_hang_id=g.cua_hang.id,
                 maDonHang=ma_don_hang,
-                maKhachHang=customer.maKhachHang,
+                khach_hang_id=customer.id,
+                nhan_vien_id=nhan_vien_id,
                 ngayDat=ngay_tao_hoa_don,
                 tongTien=tong_tien,
                 trangThai="HoanThanh",
@@ -1884,15 +1989,28 @@ def register_routes(app):
             )
 
             db.session.add(don_hang)
+            db.session.flush()
 
             # CHI TIẾT ĐƠN HÀNG
             for item in cart.values():
+                product = dao.get_product_by_id(
+                    item["id"],
+                    g.cua_hang.id
+                )
+
+                if not product:
+                    raise Exception(
+                        f"Không tìm thấy sản phẩm {item['id']}!"
+                    )
+
                 so_luong = int(item["quantity"])
                 don_gia = float(item["price"])
-                thanh_tien = (don_gia * so_luong)
+                thanh_tien = don_gia * so_luong
+
                 chi_tiet = ChiTietDonHang(
-                    maDonHang=ma_don_hang,
-                    maSanPham=item["id"],
+                    cua_hang_id=g.cua_hang.id,
+                    don_hang_id=don_hang.id,
+                    san_pham_id=product.id,
                     soLuong=so_luong,
                     donGia=don_gia,
                     thanhTien=thanh_tien
@@ -1936,7 +2054,7 @@ def register_routes(app):
             return redirect(url_for("staff_cart"))
 
     #   QL ĐƠN HÀNG
-    @app.route("/admin/don-hang")
+    @tenant_route("/admin/don-hang")
     @login_required
     def order_management():
         if current_user.userRole not in (
@@ -2002,7 +2120,7 @@ def register_routes(app):
             q=q
         )
 
-    @app.route("/api/admin/pending-orders")
+    @tenant_route("/api/admin/pending-orders")
     @login_required
     def pending_orders():
         count = dao.count_pending_orders()
@@ -2011,7 +2129,7 @@ def register_routes(app):
             "count": count
         }
 
-    @app.route("/admin/don-hang/<ma_don_hang>/cap-nhat", methods=["POST"])
+    @tenant_route("/admin/don-hang/<ma_don_hang>/cap-nhat", methods=["POST"])
     @login_required
     def update_order_status(ma_don_hang):
         if current_user.userRole not in (
@@ -2202,7 +2320,7 @@ def register_routes(app):
             url_for("order_management")
         )
     # Xem chi tiết DH
-    @app.route("/admin/don-hang/<ma_don_hang>", methods=["GET"])
+    @tenant_route("/admin/don-hang/<ma_don_hang>", methods=["GET"])
     @login_required
     def admin_order_detail(ma_don_hang):
         if current_user.userRole not in (
@@ -2230,8 +2348,14 @@ def register_routes(app):
                 url_for("order_management")
             )
 
-        chi_tiet = ChiTietDonHang.query.filter(
-            ChiTietDonHang.maDonHang == ma_don_hang
+        don_hang = DonHang.query.filter_by(
+            maDonHang=ma_don_hang,
+            cua_hang_id=g.cua_hang.id
+        ).first_or_404()
+
+        chi_tiet = ChiTietDonHang.query.filter_by(
+            don_hang_id=don_hang.id,
+            cua_hang_id=g.cua_hang.id
         ).all()
 
         return render_template(
@@ -2240,7 +2364,7 @@ def register_routes(app):
             chi_tiet=chi_tiet
         )
 # QUẢN LÝ SẢN PHẨM
-    @app.route("/admin/san-pham")
+    @tenant_route("/admin/san-pham")
     @login_required
     def product_management():
         if current_user.userRole not in (
@@ -2322,10 +2446,11 @@ def register_routes(app):
 
         return {"low_stock_count": low_stock_count}
 
-    @app.route("/admin/san-pham/them",methods=["GET", "POST"])
+    @tenant_route("/admin/san-pham/them", methods=["GET", "POST"])
     @login_required
     def add_product():
 
+        # KIỂM TRA QUYỀN
         if current_user.userRole not in (
                 UserRole.ADMIN,
                 UserRole.NHAN_VIEN
@@ -2334,81 +2459,85 @@ def register_routes(app):
                 "Bạn không có quyền thực hiện chức năng này!",
                 "danger"
             )
-            return redirect(
-                url_for("product_management")
-            )
+            return redirect(url_for("product_management"))
 
-        categories = dao.load_categories()
-        brands = dao.load_brands()
+        # LẤY DANH MỤC VÀ THƯƠNG HIỆU
+        categories = dao.load_categories(g.cua_hang.id)
+        brands = dao.load_brands(g.cua_hang.id)
 
         if request.method == "POST":
 
+            # LẤY DỮ LIỆU FORM
             ten_san_pham = request.form.get(
-                "tenSanPham",
-                ""
+                "tenSanPham", ""
             ).strip()
 
-            ma_danh_muc = request.form.get(
-                "maDanhMuc"
-            )
+            ma_danh_muc = request.form.get("maDanhMuc")
+            ma_thuong_hieu = request.form.get("maThuongHieu")
 
-            ma_thuong_hieu = request.form.get(
-                "maThuongHieu"
-            )
+            gia_ban = request.form.get("giaBan")
+            gia_nhap = request.form.get("giaNhap")
 
-            gia_ban = request.form.get(
-                "giaBan"
-            )
+            so_luong = request.form.get("soLuong", 0)
+            ton_toi_thieu = request.form.get("tonToiThieu", 0)
 
-            gia_nhap = request.form.get(
-                "giaNhap"
-            )
+            mo_ta = request.form.get("moTa")
+            thanh_phan = request.form.get("thanhPhan")
+            cong_dung = request.form.get("congDung")
 
-            so_luong = request.form.get(
-                "soLuong",
-                0
-            )
-
-            ton_toi_thieu = request.form.get(
-                "tonToiThieu",
-                0
-            )
-
-            mo_ta = request.form.get(
-                "moTa"
-            )
-
-            thanh_phan = request.form.get(
-                "thanhPhan"
-            )
-
-            cong_dung = request.form.get(
-                "congDung"
-            )
-
-            # FILE ẢNH
-            image_file = request.files.get(
-                "hinhAnh"
-            )
-
-            if not ten_san_pham:
-                flash(
-                    "Vui lòng nhập tên sản phẩm!",
-                    "danger"
-                )
-
-                return render_template(
-                    "admin/them_san_pham.html",
-                    categories=categories,
-                    brands=brands
-                )
+            image_file = request.files.get("hinhAnh")
 
             try:
+                # KIỂM TRA THÔNG TIN BẮT BUỘC
+                if not ten_san_pham:
+                    raise ValueError("Vui lòng nhập tên sản phẩm!")
 
-                # Sinh mã sản phẩm
+                if not ma_danh_muc:
+                    raise ValueError("Vui lòng chọn danh mục!")
+
+                if not ma_thuong_hieu:
+                    raise ValueError("Vui lòng chọn thương hiệu!")
+
+                if gia_ban is None or gia_ban.strip() == "":
+                    raise ValueError("Vui lòng nhập giá bán!")
+
+                if gia_nhap is None or gia_nhap.strip() == "":
+                    raise ValueError("Vui lòng nhập giá nhập!")
+
+                # CHUYỂN ĐỔI VÀ KIỂM TRA SỐ LIỆU
+                gia_ban = float(gia_ban)
+                gia_nhap = float(gia_nhap)
+                so_luong = int(so_luong)
+                ton_toi_thieu = int(ton_toi_thieu)
+
+                if gia_ban < 0 or gia_nhap < 0:
+                    raise ValueError("Giá sản phẩm không được âm!")
+
+                if so_luong < 0 or ton_toi_thieu < 0:
+                    raise ValueError("Số lượng không được âm!")
+
+                # TÌM DANH MỤC THEO MÃ DM HOẶC ID
+                danh_muc = dao.get_category_by_id(
+                    ma_danh_muc,
+                    g.cua_hang.id
+                )
+
+                if not danh_muc:
+                    raise ValueError("Không tìm thấy danh mục đã chọn!")
+
+                # TÌM THƯƠNG HIỆU THEO MÃ TH HOẶC ID
+                thuong_hieu = dao.get_brand_by_id(
+                    ma_thuong_hieu,
+                    g.cua_hang.id
+                )
+
+                if not thuong_hieu:
+                    raise ValueError("Không tìm thấy thương hiệu đã chọn!")
+
+                # SINH MÃ SẢN PHẨM
                 ma_san_pham = dao.generate_product_code()
 
-                # Upload ảnh lên Cloudinary
+                # UPLOAD ẢNH LÊN CLOUDINARY
                 image_url = None
 
                 if image_file and image_file.filename:
@@ -2417,24 +2546,30 @@ def register_routes(app):
                         ma_san_pham
                     )
 
+                # TẠO SẢN PHẨM
                 product = SanPham(
+                    cua_hang_id=g.cua_hang.id,
                     maSanPham=ma_san_pham,
                     tenSanPham=ten_san_pham,
-                    maDanhMuc=ma_danh_muc,
-                    maThuongHieu=ma_thuong_hieu,
-                    giaBan=float(gia_ban),
-                    giaNhap=float(gia_nhap),
-                    soLuong=int(so_luong),
+
+                    # LƯU ID KHÓA NGOẠI, KHÔNG LƯU MÃ NGHIỆP VỤ
+                    danhMuc_id=danh_muc.id,
+                    thuongHieu_id=thuong_hieu.id,
+
+                    giaBan=gia_ban,
+                    giaNhap=gia_nhap,
+                    soLuong=so_luong,
+                    tonToiThieu=ton_toi_thieu,
+
                     hinhAnh=image_url,
                     moTa=mo_ta,
                     thanhPhan=thanh_phan,
                     congDung=cong_dung,
-                    trangThai=True,
-                    tonToiThieu=int(ton_toi_thieu)
+                    trangThai=True
                 )
 
+                # LƯU DATABASE
                 db.session.add(product)
-
                 db.session.commit()
 
                 flash(
@@ -2442,21 +2577,20 @@ def register_routes(app):
                     "success"
                 )
 
-                return redirect(
-                    url_for("product_management")
-                )
+                return redirect(url_for("product_management"))
 
-            except Exception as e:
-
+            except ValueError as e:
                 db.session.rollback()
 
-                print(
-                    "Lỗi thêm sản phẩm:",
-                    e
-                )
+                flash(str(e), "danger")
+
+            except Exception as e:
+                db.session.rollback()
+
+                print("Lỗi thêm sản phẩm:", e)
 
                 flash(
-                    f"Không thể thêm sản phẩm: {e}",
+                    "Không thể thêm sản phẩm. Vui lòng kiểm tra lại dữ liệu!",
                     "danger"
                 )
 
@@ -2466,13 +2600,14 @@ def register_routes(app):
             brands=brands
         )
 
-    @app.route(
+    @tenant_route(
         "/admin/san-pham/sua/<ma_san_pham>",
         methods=["GET", "POST"]
     )
     @login_required
     def edit_product(ma_san_pham):
 
+        # KIỂM TRA QUYỀN
         if current_user.userRole not in (
                 UserRole.ADMIN,
                 UserRole.NHAN_VIEN
@@ -2481,12 +2616,14 @@ def register_routes(app):
                 "Bạn không có quyền thực hiện chức năng này!",
                 "danger"
             )
-            return redirect(
-                url_for("product_management")
-            )
+            return redirect(url_for("product_management"))
 
+        store_id = g.cua_hang.id
+
+        # LẤY SẢN PHẨM THEO MÃ HOẶC ID, GIỚI HẠN THEO CỬA HÀNG
         product = dao.get_product_by_id(
-            ma_san_pham
+            ma_san_pham,
+            store_id
         )
 
         if not product:
@@ -2494,70 +2631,94 @@ def register_routes(app):
                 "Không tìm thấy sản phẩm!",
                 "danger"
             )
-            return redirect(
-                url_for("product_management")
-            )
+            return redirect(url_for("product_management"))
 
+        # LẤY DANH MỤC VÀ THƯƠNG HIỆU
         categories = dao.load_categories()
         brands = dao.load_brands()
 
         if request.method == "POST":
 
             try:
+                # LẤY DỮ LIỆU FORM
+                ten_san_pham = request.form.get(
+                    "tenSanPham", ""
+                ).strip()
 
-                product.tenSanPham = request.form.get(
-                    "tenSanPham"
+                ma_danh_muc = request.form.get("maDanhMuc")
+                ma_thuong_hieu = request.form.get("maThuongHieu")
+
+                gia_ban = request.form.get("giaBan")
+                gia_nhap = request.form.get("giaNhap")
+
+                so_luong = request.form.get("soLuong")
+                ton_toi_thieu = request.form.get("tonToiThieu")
+
+                mo_ta = request.form.get("moTa")
+                thanh_phan = request.form.get("thanhPhan")
+                cong_dung = request.form.get("congDung")
+
+                trang_thai = request.form.get("trangThai")
+
+                # KIỂM TRA THÔNG TIN BẮT BUỘC
+                if not ten_san_pham:
+                    raise ValueError("Vui lòng nhập tên sản phẩm!")
+
+                if not ma_danh_muc:
+                    raise ValueError("Vui lòng chọn danh mục!")
+
+                if not ma_thuong_hieu:
+                    raise ValueError("Vui lòng chọn thương hiệu!")
+
+                if not gia_ban or not gia_nhap:
+                    raise ValueError("Vui lòng nhập giá bán và giá nhập!")
+
+                if so_luong is None or ton_toi_thieu is None:
+                    raise ValueError("Vui lòng nhập số lượng và tồn tối thiểu!")
+
+                # CHUYỂN ĐỔI KIỂU DỮ LIỆU
+                gia_ban = float(gia_ban)
+                gia_nhap = float(gia_nhap)
+                so_luong = int(so_luong)
+                ton_toi_thieu = int(ton_toi_thieu)
+
+                if gia_ban < 0 or gia_nhap < 0:
+                    raise ValueError("Giá sản phẩm không được âm!")
+
+                if so_luong < 0 or ton_toi_thieu < 0:
+                    raise ValueError("Số lượng không được âm!")
+
+                # TÌM DANH MỤC THEO MÃ HOẶC ID
+                danh_muc = dao.get_category_by_id(
+                    ma_danh_muc,
+                    store_id
                 )
 
-                product.maDanhMuc = request.form.get(
-                    "maDanhMuc"
+                if not danh_muc:
+                    raise ValueError("Không tìm thấy danh mục đã chọn!")
+
+                # TÌM THƯƠNG HIỆU THEO MÃ HOẶC ID
+                thuong_hieu = dao.get_brand_by_id(
+                    ma_thuong_hieu,
+                    store_id
                 )
 
-                product.maThuongHieu = request.form.get(
-                    "maThuongHieu"
-                )
+                if not thuong_hieu:
+                    raise ValueError("Không tìm thấy thương hiệu đã chọn!")
 
-                product.giaBan = float(
-                    request.form.get("giaBan")
-                )
-
-                product.giaNhap = float(
-                    request.form.get("giaNhap")
-                )
-
-                product.soLuong = int(
-                    request.form.get("soLuong")
-                )
-
-                product.tonToiThieu = int(
-                    request.form.get("tonToiThieu")
-                )
-
-                product.moTa = request.form.get(
-                    "moTa"
-                )
-
-                product.thanhPhan = request.form.get(
-                    "thanhPhan"
-                )
-
-                product.congDung = request.form.get(
-                    "congDung"
-                )
-
-                product.trangThai = (
-                        request.form.get(
-                            "trangThai"
-                        ) == "1"
-                )
-
-                # ==========================
-                # UPLOAD ẢNH MỚI
-                # ==========================
-
-                image_file = request.files.get(
-                    "hinhAnh"
-                )
+                # CẬP NHẬT THÔNG TIN SẢN PHẨM
+                product.tenSanPham = ten_san_pham
+                product.danhMuc_id = danh_muc.id
+                product.thuongHieu_id = thuong_hieu.id
+                product.giaBan = gia_ban
+                product.giaNhap = gia_nhap
+                product.soLuong = so_luong
+                product.tonToiThieu = ton_toi_thieu
+                product.moTa = mo_ta
+                product.thanhPhan = thanh_phan
+                product.congDung = cong_dung
+                product.trangThai = (trang_thai == "1")
+                image_file = request.files.get("hinhAnh")
 
                 if image_file and image_file.filename:
                     image_url = upload_product_image(
@@ -2567,6 +2728,7 @@ def register_routes(app):
 
                     product.hinhAnh = image_url
 
+                # LƯU DATABASE
                 db.session.commit()
 
                 flash(
@@ -2574,21 +2736,20 @@ def register_routes(app):
                     "success"
                 )
 
-                return redirect(
-                    url_for("product_management")
-                )
+                return redirect(url_for("product_management"))
 
-            except Exception as e:
-
+            except ValueError as e:
                 db.session.rollback()
 
-                print(
-                    "Lỗi cập nhật sản phẩm:",
-                    e
-                )
+                flash(str(e), "danger")
+
+            except Exception as e:
+                db.session.rollback()
+
+                print("Lỗi cập nhật sản phẩm:", e)
 
                 flash(
-                    f"Không thể cập nhật sản phẩm: {e}",
+                    "Không thể cập nhật sản phẩm. Vui lòng kiểm tra lại dữ liệu!",
                     "danger"
                 )
 
@@ -2599,7 +2760,7 @@ def register_routes(app):
             brands=brands
         )
 
-    @app.route(
+    @tenant_route(
         "/admin/san-pham/xoa/<ma_san_pham>",
         methods=["POST"]
     )
@@ -2619,7 +2780,8 @@ def register_routes(app):
             )
 
         product = dao.get_product_by_id(
-            ma_san_pham
+            ma_san_pham,
+            g.cua_hang.id
         )
 
         if not product:

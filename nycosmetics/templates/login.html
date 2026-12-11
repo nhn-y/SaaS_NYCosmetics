@@ -10,6 +10,9 @@
             crossorigin="anonymous"></script>
     <link rel="stylesheet" href="{{ url_for('static', filename='css/login.css') }}?v=1.2">
     <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<script>
+    window.STORE_BASE_PATH = {{ (request.script_root ~ '/' ~ g.cua_hang.slug)|tojson }};
+</script>
 </head>
 
 {% with messages = get_flashed_messages(with_categories=true) %}
@@ -70,7 +73,7 @@
 
                 <div style="text-align: center; margin-top: 10px;">
                     <span class="text-muted small">Chưa có tài khoản?</span>
-                    <a href="/register"
+                    <a href="{{ url_for('register') }}"
                        style="color: #6CD25B; text-decoration: none; font-weight: bold; margin-left: 5px;">
                         Đăng ký tài khoản?
                     </a>

@@ -2,16 +2,16 @@
     <div class="container-fluid">
         {% if current_user.is_authenticated %}
         {% if current_user.userRole|int in [1, 2] %}
-        <a class="navbar-brand fw-bold text-white" href="/admin">
+        <a class="navbar-brand fw-bold text-white" href="{{ url_for('admin') }}">
             <i class="fa-solid fa-user-shield me-2"></i> NYCOSMETICS
         </a>
         {% else %}
-        <a class="navbar-brand fw-bold" href="/">
+        <a class="navbar-brand fw-bold" href="{{ url_for('index') }}">
             <i class="fa-solid fa-shop me-2"></i> NYCosmetics
         </a>
         {% endif %}
         {% else %}
-        <a class="navbar-brand fw-bold" href="/"> NYCosmetics </a>
+        <a class="navbar-brand fw-bold" href="{{ url_for('index') }}"> NYCosmetics </a>
         {% endif %}
         <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#mynavbar">
             <span class="navbar-toggler-icon"></span>
@@ -29,16 +29,16 @@
             </li>
 
             <li class="nav-item">
-                <a class="nav-link active" href="/logout" style="padding: 0px 5px; font-size: 0.85rem;">&#128220; Đăng xuất</a>
+                <a class="nav-link active" href="{{ url_for('user_logout') }}" style="padding: 0px 5px; font-size: 0.85rem;">&#128220; Đăng xuất</a>
             </li>
 
             {% else %}
             <li class="nav-item">
-                <a class="nav-link active" href="/login" style="padding: 0px 5px; font-size: 0.85rem;">&#128220;Đăng nhập</a>
+                <a class="nav-link active" href="{{ url_for('user_login') }}" style="padding: 0px 5px; font-size: 0.85rem;">&#128220;Đăng nhập</a>
             </li>
 
             <li class="nav-item">
-                <a class="nav-link active" href="/register" style="padding: 0px 5px; font-size: 0.85rem;">&#128105;Đăng ký</a>
+                <a class="nav-link active" href="{{ url_for('register') }}" style="padding: 0px 5px; font-size: 0.85rem;">&#128105;Đăng ký</a>
             </li>
             {% endif %}
         </div>

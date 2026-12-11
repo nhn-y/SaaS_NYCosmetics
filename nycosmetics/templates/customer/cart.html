@@ -21,7 +21,7 @@
 
                         <div class="row align-items-center mb-4 pb-3 border-bottom"
                              data-category-id="{{ item.category_id }}"
-                             id="cart{{item.id}}">
+                             id="cart{{ item.id }}">
                             <img alt="{{ item.name }}" class="product-img-cart me-3"
                                  src="{% if item.image.startswith('https://') %}
                                         {{ item.image }}
@@ -41,11 +41,13 @@
                                        step="1"
                                        value="{{ item.quantity }}"
                                        data-original-quantity="{{ item.quantity }}"
-                                       onblur="updateCart('{{ item.id }}', this)"/>
+                                       onchange="updateCart('{{ item.id }}', this)">
                             </div>
                             <div class="col-1 d-flex align-items-center">
-                                <input class=" btn btn-danger" onclick="deleteCart('{{item.id}}')"
-                                       type="button" value="Xóa"/>
+                                <input class=" btn btn-danger"
+                                       onclick="deleteCart('{{ item.id }}')"
+                                       type="button"
+                                       value="Xóa">
                             </div>
                         </div>
 
@@ -73,7 +75,7 @@
                         </div>
                     </div>
 
-                    <a class="btn btn-continue-shopping px-5 fw-bold text-decoration-none" href="/">
+                    <a class="btn btn-continue-shopping px-5 fw-bold text-decoration-none" href="{{ url_for('index') }}">
                         <i class="fa-solid fa-arrow-left me-2"></i> Tiếp tục mua sắm
                     </a>
                 </div>
@@ -110,13 +112,16 @@
                         Đặt hàng
                     </button>
                     {%else%}
-                    <p style="text-align: center">Vui lòng <a href="/login">Đăng nhập</a> để thanh toán</p>
+                    <p style="text-align: center">Vui lòng <a href="{{ url_for('user_login') }}">Đăng nhập</a> để thanh toán</p>
                     {%endif%}
                 </div>
             </div>
         </div>
     </main>
 </div>
-<script src="{{ url_for('static', filename='js/cart.js') }}"></script>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/cart.js') }}?v=2"></script>
 {% endblock %}
 

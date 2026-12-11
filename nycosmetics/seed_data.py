@@ -1,252 +1,415 @@
 import json
+from datetime import datetime, date
+from pathlib import Path
+
 from werkzeug.security import generate_password_hash
-from datetime import datetime
+
 from nycosmetics import app, db
-from nycosmetics.models import UserRole, NhanVien, Admin, DanhMuc, ThuongHieu, SanPham
-
-
+from nycosmetics.models import (
+    UserRole,
+    TaiKhoanSaaS,
+    CuaHang,
+    CauHinhGiaoDien,
+    Admin,
+    NhanVien,
+    KhachHang,
+    DanhMuc,
+    ThuongHieu,
+    SanPham,
+)
 
 
 # ============================================================
-# ĐỌC FILE JSON
+# CẤU HÌNH ĐƯỜNG DẪN DỮ LIỆU
 # ============================================================
 
-def load_json(file_path):
+BASE_DIR = Path(__file__).resolve().parent
+DATA_DIR = BASE_DIR / "data"
 
-    with open(
-        file_path,
-        "r",
-        encoding="utf-8"
-    ) as file:
 
+def load_json(file_name):
+    file_path = DATA_DIR / file_name
+    with file_path.open("r", encoding="utf-8") as file:
         return json.load(file)
+
+
+# ============================================================
+# THÔNG TIN TÀI KHOẢN SaaS VÀ CỬA HÀNG MẪU
+# ============================================================
+
+SAAS_USERNAME = "nycosmetics_owner"
+SAAS_PASSWORD = "SaaS@123456"
+
+STORE_NAME = "NYCosmetics"
+STORE_SLUG = "nycosmetics"
+
+
+# ============================================================
+# TẠO TÀI KHOẢN SaaS
+# ============================================================
+
+def create_saas_account():
+
+    account = TaiKhoanSaaS.query.filter_by(
+        username=SAAS_USERNAME
+    ).first()
+
+    if account:
+        print("Tài khoản SaaS đã tồn tại!")
+        return account
+
+    account = TaiKhoanSaaS(
+        username=SAAS_USERNAME,
+        password=generate_password_hash(SAAS_PASSWORD),
+        ho_ten="Chủ cửa hàng NYCosmetics",
+        email="owner@nycosmetics.test",
+        so_dien_thoai="0909000001",
+        trang_thai="ACTIVE",
+        email_da_xac_thuc=True
+    )
+
+    db.session.add(account)
+    db.session.flush()
+
+    print("Đã tạo tài khoản SaaS")
+    return account
+
+
+# ============================================================
+# TẠO CỬA HÀNG
+# ============================================================
+
+def create_store(account):
+
+    store = CuaHang.query.filter_by(
+        slug=STORE_SLUG
+    ).first()
+
+    if store:
+        if store.tai_khoan_saas_id != account.id:
+            raise Exception(
+                "Slug cửa hàng đã thuộc tài khoản SaaS khác!"
+            )
+
+        print("Cửa hàng NYCosmetics đã tồn tại!")
+    else:
+        store = CuaHang(
+            tai_khoan_saas_id=account.id,
+            ten_cua_hang=STORE_NAME,
+            slug=STORE_SLUG,
+            email="contact@nycosmetics.test",
+            so_dien_thoai="0909000002",
+            dia_chi="Thành phố Hồ Chí Minh",
+            trang_thai="ACTIVE"
+        )
+
+        db.session.add(store)
+        db.session.flush()
+
+        print("Đã tạo cửa hàng NYCosmetics")
+
+    # Tạo cấu hình giao diện cho cửa hàng
+    theme = CauHinhGiaoDien.query.filter_by(
+        cua_hang_id=store.id
+    ).first()
+
+    if not theme:
+        theme = CauHinhGiaoDien(
+            cua_hang_id=store.id,
+            ten_thuong_hieu="NYCosmetics",
+            mau_chu_dao="#D98FA5",
+            mau_phu="#FFFFFF",
+            font_chu="Roboto",
+            mo_ta="Cửa hàng mỹ phẩm NYCosmetics"
+        )
+
+        db.session.add(theme)
+        print("Đã tạo cấu hình giao diện cửa hàng")
+
+    db.session.flush()
+    return store
+
+
+# ============================================================
+# TẠO ADMIN CỬA HÀNG
+# ============================================================
+
+def create_admin(store_id):
+
+    admin = Admin.query.filter_by(
+        cua_hang_id=store_id,
+        username="admin"
+    ).first()
+
+    if admin:
+        print("Tài khoản admin đã tồn tại!")
+        return admin
+
+    admin = Admin(
+        cua_hang_id=store_id,
+        name="Quản trị viên NYCosmetics",
+        username="admin",
+        password=generate_password_hash("Admin@123"),
+        userRole=UserRole.ADMIN,
+        avatar=None,
+        email="admin@nycosmetics.test",
+        dienThoai="0909000011",
+        maAdmin="AD000001"
+    )
+
+    db.session.add(admin)
+    db.session.flush()
+
+    print("Đã tạo tài khoản ADMIN")
+    return admin
+
+
+# ============================================================
+# TẠO NHÂN VIÊN
+# ============================================================
+
+def create_nhan_vien(store_id):
+
+    nhan_vien = NhanVien.query.filter_by(
+        cua_hang_id=store_id,
+        username="nhanvien01"
+    ).first()
+
+    if nhan_vien:
+        print("Tài khoản nhân viên đã tồn tại!")
+        return nhan_vien
+
+    nhan_vien = NhanVien(
+        cua_hang_id=store_id,
+        name="Nhân viên NYCosmetics 01",
+        username="nhanvien01",
+        password=generate_password_hash("NhanVien@123"),
+        userRole=UserRole.NHAN_VIEN,
+        avatar=None,
+        email="nhanvien01@nycosmetics.test",
+        dienThoai="0909000012",
+        maNhanVien="NV000001",
+        chucVu="Nhân viên bán hàng",
+        ngayVaoLam=date.today(),
+        trangThai=True
+    )
+
+    db.session.add(nhan_vien)
+    db.session.flush()
+
+    print("Đã tạo tài khoản NHÂN VIÊN")
+    return nhan_vien
+
+
+# ============================================================
+# TẠO KHÁCH HÀNG
+# ============================================================
+
+def create_khach_hang(store_id):
+
+    khach_hang = KhachHang.query.filter_by(
+        cua_hang_id=store_id,
+        username="khachhang01"
+    ).first()
+
+    if khach_hang:
+        print("Tài khoản khách hàng đã tồn tại!")
+        return khach_hang
+
+    khach_hang = KhachHang(
+        cua_hang_id=store_id,
+        name="Khách hàng mẫu",
+        username="khachhang01",
+        password=generate_password_hash("KhachHang@123"),
+        userRole=UserRole.KHACH_HANG,
+        avatar=None,
+        email="khachhang01@nycosmetics.test",
+        dienThoai="0909000013",
+        maKhachHang="KH000001",
+        gioiTinh="Nữ",
+        ngaySinh=date(2000, 1, 1),
+        diaChi="Thành phố Hồ Chí Minh",
+        ngayDangKy=datetime.utcnow(),
+        trangThai=True
+    )
+
+    db.session.add(khach_hang)
+    db.session.flush()
+
+    print("Đã tạo tài khoản KHÁCH HÀNG")
+    return khach_hang
 
 
 # ============================================================
 # IMPORT DANH MỤC
 # ============================================================
 
-def import_categories():
+def import_categories(store_id):
 
-    categories = load_json(
-        "data/category.json"
-    )
-
+    categories = load_json("category.json")
     count = 0
 
     for item in categories:
 
-        existing = db.session.get(
-            DanhMuc,
-            item["maDanhMuc"]
-        )
+        existing = DanhMuc.query.filter_by(
+            cua_hang_id=store_id,
+            maDanhMuc=item["maDanhMuc"]
+        ).first()
 
         if existing:
-            print(
-                f"Danh mục {item['maDanhMuc']} đã tồn tại."
-            )
+            print(f"Danh mục {item['maDanhMuc']} đã tồn tại.")
             continue
 
         category = DanhMuc(
+            cua_hang_id=store_id,
             maDanhMuc=item["maDanhMuc"],
             tenDanhMuc=item["tenDanhMuc"],
             moTa=item.get("moTa"),
-            trangThai=True
+            trangThai=item.get("trangThai", True)
         )
 
         db.session.add(category)
-
         count += 1
 
-    db.session.commit()
-
-    print(
-        f"Đã thêm {count} danh mục."
-    )
+    db.session.flush()
+    print(f"Đã thêm {count} danh mục.")
 
 
 # ============================================================
 # IMPORT THƯƠNG HIỆU
 # ============================================================
 
-def import_brands():
+def import_brands(store_id):
 
-    brands = load_json(
-        "data/brand.json"
-    )
-
+    brands = load_json("brand.json")
     count = 0
 
     for item in brands:
 
-        existing = db.session.get(
-            ThuongHieu,
-            item["maThuongHieu"]
-        )
+        existing = ThuongHieu.query.filter_by(
+            cua_hang_id=store_id,
+            maThuongHieu=item["maThuongHieu"]
+        ).first()
 
         if existing:
-            print(
-                f"Thương hiệu {item['maThuongHieu']} đã tồn tại."
-            )
+            print(f"Thương hiệu {item['maThuongHieu']} đã tồn tại.")
             continue
 
         brand = ThuongHieu(
+            cua_hang_id=store_id,
             maThuongHieu=item["maThuongHieu"],
             tenThuongHieu=item["tenThuongHieu"],
             quocGia=item.get("quocGia"),
             logo=item.get("logo"),
             moTa=item.get("moTa"),
-            trangThai=True
+            trangThai=item.get("trangThai", True)
         )
 
         db.session.add(brand)
-
         count += 1
 
-    db.session.commit()
-
-    print(
-        f"Đã thêm {count} thương hiệu."
-    )
+    db.session.flush()
+    print(f"Đã thêm {count} thương hiệu.")
 
 
 # ============================================================
 # IMPORT SẢN PHẨM
 # ============================================================
 
-def import_products():
+def import_products(store_id):
 
-    products = load_json(
-        "data/product.json"
-    )
+    # Lấy danh mục và thương hiệu theo cửa hàng hiện tại
+    categories = {
+        item.maDanhMuc: item
+        for item in DanhMuc.query.filter_by(
+            cua_hang_id=store_id
+        ).all()
+    }
 
+    brands = {
+        item.maThuongHieu: item
+        for item in ThuongHieu.query.filter_by(
+            cua_hang_id=store_id
+        ).all()
+    }
+
+    products = load_json("product.json")
     count = 0
+    skipped = 0
 
     for item in products:
 
-        existing = db.session.get(
-            SanPham,
-            item["maSanPham"]
-        )
+        existing = SanPham.query.filter_by(
+            cua_hang_id=store_id,
+            maSanPham=item["maSanPham"]
+        ).first()
 
         if existing:
-            print(
-                f"Sản phẩm {item['maSanPham']} đã tồn tại."
-            )
+            print(f"Sản phẩm {item['maSanPham']} đã tồn tại.")
             continue
 
-
-        # Kiểm tra danh mục
-
-        category = db.session.get(
-            DanhMuc,
-            item["maDanhMuc"]
-        )
-
+        category = categories.get(item["maDanhMuc"])
         if not category:
-
             print(
-                f"Không tìm thấy danh mục "
-                f"{item['maDanhMuc']} "
-                f"của sản phẩm "
-                f"{item['maSanPham']}."
+                f"Không tìm thấy danh mục {item['maDanhMuc']} "
+                f"của sản phẩm {item['maSanPham']}."
             )
-
+            skipped += 1
             continue
 
-
-        # Kiểm tra thương hiệu
-
-        brand = db.session.get(
-            ThuongHieu,
-            item["maThuongHieu"]
-        )
-
+        brand = brands.get(item["maThuongHieu"])
         if not brand:
-
             print(
-                f"Không tìm thấy thương hiệu "
-                f"{item['maThuongHieu']} "
-                f"của sản phẩm "
-                f"{item['maSanPham']}."
+                f"Không tìm thấy thương hiệu {item['maThuongHieu']} "
+                f"của sản phẩm {item['maSanPham']}."
             )
-
+            skipped += 1
             continue
-
-
-        # Tạo sản phẩm
 
         product = SanPham(
+            cua_hang_id=store_id,
             maSanPham=item["maSanPham"],
             tenSanPham=item["tenSanPham"],
-            maDanhMuc=item["maDanhMuc"],
-            maThuongHieu=item["maThuongHieu"],
+            danhMuc_id=category.id,
+            thuongHieu_id=brand.id,
             giaBan=item["giaBan"],
-            giaNhap=item["giaNhap"],
+            giaNhap=item.get("giaNhap", 0),
             soLuong=item.get("soLuong", 0),
+            tonToiThieu=item.get("tonToiThieu", 0),
             hinhAnh=item.get("hinhAnh"),
             moTa=item.get("moTa"),
             thanhPhan=item.get("thanhPhan"),
             congDung=item.get("congDung"),
-            trangThai=True,
-            tonToiThieu=0
+            trangThai=item.get("trangThai", True)
         )
 
         db.session.add(product)
-
         count += 1
 
-    db.session.commit()
+    db.session.flush()
 
-    print(
-        f"Đã thêm {count} sản phẩm."
-    )
-
-def create_admin():
-
-    if Admin.query.filter_by(username="admin").first():
-        print("Tài khoản admin đã tồn tại!")
-        return
-
-    admin = Admin(
-        name="Quản trị viên",
-        username="admin",
-        password=generate_password_hash("Admin@123"),
-        userRole=UserRole.ADMIN,
-        avatar=None,
-        email="admin@nycosmetic.com",
-        dienThoai="0900000000",
-        maAdmin="AD000001"
-    )
-
-    db.session.add(admin)
-    db.session.commit()
-
-    print("Đã tạo tài khoản ADMIN")
+    print(f"Đã thêm {count} sản phẩm.")
+    print(f"Bỏ qua {skipped} sản phẩm do thiếu danh mục/thương hiệu.")
 
 
-def create_nhan_vien():
+# ============================================================
+# KIỂM TRA CÁC BẢNG TRONG MYSQL
+# ============================================================
 
-    if NhanVien.query.filter_by(username="nhanvien01").first():
-        print("Tài khoản nhân viên đã tồn tại!")
-        return
+def check_database_tables():
 
-    nhan_vien = NhanVien(
-        name="Nhân viên 01",
-        username="nhanvien01",
-        password=generate_password_hash("NhanVien@123"),
-        userRole=UserRole.NHAN_VIEN,
-        avatar=None,
-        email="nhanvien01@nycosmetic.com",
-        dienThoai="0911111111",
-        maNhanVien="NV000001",
-        trangThai=True
-    )
+    print("\nSỐ BẢNG ĐƯỢC KHAI BÁO TRONG MODEL:")
+    print(len(db.metadata.tables))
 
-    db.session.add(nhan_vien)
-    db.session.commit()
+    inspector = db.inspect(db.engine)
+    table_names = inspector.get_table_names()
 
-    print("Đã tạo tài khoản NHÂN VIÊN")
+    print("\nDANH SÁCH BẢNG THỰC TẾ TRONG MYSQL:")
+    for table_name in table_names:
+        print("-", table_name)
+
+    print("\nTỔNG SỐ BẢNG THỰC TẾ:", len(table_names))
+
 
 # ============================================================
 # CHẠY IMPORT
@@ -255,26 +418,39 @@ def create_nhan_vien():
 if __name__ == "__main__":
 
     with app.app_context():
-        print(
-            "BẮT ĐẦU IMPORT DỮ LIỆU"
-        )
-        #
-        # # 1. Danh mục
-        #
-        # import_categories()
-        #
-        #
-        # # 2. Thương hiệu
-        #
-        import_brands()
-        #
-        #
-        # # 3. Sản phẩm
-        #
-        import_products()
-        #
-        # create_admin()
-        # create_nhan_vien()
-        print(
-            "IMPORT DỮ LIỆU HOÀN TẤT!"
-        )
+
+        print("BẮT ĐẦU TẠO BẢNG VÀ IMPORT DỮ LIỆU MẪU")
+
+        try:
+            # db.create_all()
+            # check_database_tables()
+
+            # Tạo tài khoản SaaS và cửa hàng
+            account = create_saas_account()
+            store = create_store(account)
+
+            # Tạo tài khoản người dùng thuộc cửa hàng
+            create_admin(store.id)
+            create_nhan_vien(store.id)
+            create_khach_hang(store.id)
+
+            # Import dữ liệu cửa hàng
+            import_categories(store.id)
+            import_brands(store.id)
+            import_products(store.id)
+
+            db.session.commit()
+
+            print("\nIMPORT DỮ LIỆU HOÀN TẤT!")
+
+            print("\nTÀI KHOẢN ĐĂNG NHẬP MẪU:")
+            print("SaaS       : nycosmetics_owner / SaaS@123456")
+            print("Admin      : admin / Admin@123")
+            print("Nhân viên  : nhanvien01 / NhanVien@123")
+            print("Khách hàng : khachhang01 / KhachHang@123")
+
+        except Exception as error:
+            db.session.rollback()
+            print("\nCÓ LỖI KHI TẠO BẢNG HOẶC IMPORT DỮ LIỆU:")
+            print(error)
+            raise

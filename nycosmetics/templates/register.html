@@ -45,7 +45,7 @@
         {% endif %}
 
         <form
-                action="/register"
+                action="{{ url_for('register') }}"
                 enctype="multipart/form-data"
                 method="post"
         >

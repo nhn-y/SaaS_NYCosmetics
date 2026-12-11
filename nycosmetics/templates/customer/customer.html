@@ -30,7 +30,7 @@
         <div class="search-section">
             <div class="search-group-wrapper">
 
-                <form action="/" class="input-group search-group-main" method="get">
+                <form action="{{ url_for('index') }}" class="input-group search-group-main" method="get">
                     <div class="dropdown">
                         <button class="btn btn-category dropdown-toggle"
                                 data-bs-toggle="dropdown"
@@ -182,10 +182,6 @@
                     <button class="btn btn-add-to-cart w-100"
                             onclick='addToCart(
                                 {{ p.maSanPham|tojson }},
-                                {{ p.tenSanPham|tojson }},
-                                {{ p.giaBan|tojson }},
-                                {{ p.hinhAnh|tojson }},
-                                {{ p.maDanhMuc|tojson }}
                             )'> Thêm vào giỏ
                     </button>
                 </div>

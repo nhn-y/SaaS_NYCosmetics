@@ -38,6 +38,9 @@
 {% include 'layout/footer.html' %}
 {% endblock %}
 
+<script>
+    window.STORE_BASE_PATH = {{ (request.script_root ~ '/' ~ g.cua_hang.slug)|tojson }};
+</script>
 {% block scripts %} {% endblock %}
 </body>
 

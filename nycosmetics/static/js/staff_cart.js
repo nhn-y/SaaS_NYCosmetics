@@ -1,3 +1,9 @@
+// Tien to URL theo slug cua hang, vi du /nycosmetics.
+const storeUrl = (path) => `${window.STORE_BASE_PATH || ''}${path.startsWith('/') ? path : '/' + path}`;
+
+const apiUrl = storeUrl("/api/admin/cart");
+console.log("STORE_BASE_PATH:", window.STORE_BASE_PATH);
+console.log("API URL:", apiUrl);
 
 function addStaffToCart(
     id,
@@ -7,23 +13,20 @@ function addStaffToCart(
     category_id
 ) {
 
-    fetch(
-        "/api/admin/cart",
-        {
-            method: "POST",
+    fetch(apiUrl, {
+        method: "POST",
+        headers: {
+            "Content-Type":
+                "application/json"
+        },
 
-            headers: {
-                "Content-Type":
-                    "application/json"
-            },
-
-            body: JSON.stringify({
-                id: id,
-                name: name,
-                price: price,
-                image: image,
-                category_id: category_id
-            })
+        body: JSON.stringify({
+            id: id,
+            name: name,
+            price: price,
+            image: image,
+            category_id: category_id
+        })
         }
     )
 
@@ -83,7 +86,7 @@ function findCustomer() {
         return;
     }
 
-    fetch(`/api/admin/find-customer?phone=${encodeURIComponent(phone)}`)
+    fetch(storeUrl(`/api/admin/find-customer?phone=${encodeURIComponent(phone)}`))
         .then(response => response.json())
         .then(data => {
             if (data.status === 200) {
@@ -124,7 +127,7 @@ function updateStaffCart(
 
 
     fetch(
-        "/admin/api/cart/update",
+        storeUrl("/admin/api/cart/update"),
         {
             method: "POST",
 
@@ -194,7 +197,7 @@ function deleteStaffCart(
 
 
     fetch(
-        "/admin/api/cart/delete",
+        storeUrl("/admin/api/cart/delete"),
         {
             method: "POST",
 
@@ -247,5 +250,5 @@ function deleteStaffCart(
 }
 
 function exportStaffInvoice() {
-    window.location.href = "/admin/xuat-hoa-don";
+    window.location.href = storeUrl("/admin/xuat-hoa-don");
 }

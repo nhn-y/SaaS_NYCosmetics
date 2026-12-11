@@ -73,13 +73,12 @@
                 <hr>
                 <p>
                     <strong>Danh mục:</strong>
-                    {{ product.danhMucRef.tenDanhMuc }}
+                    {{ product.danhMuc.tenDanhMuc if product.danhMuc else 'Chưa phân loại' }}
                 </p>
 
                 <p>
                     <strong>Thương hiệu:</strong>
-                    {{ product.thuongHieuRef.tenThuongHieu }}
-                </p>
+                    {{ product.thuongHieu.tenThuongHieu if product.thuongHieu else 'Chưa có thương hiệu' }}                </p>
 
                 <h4 class="product-price">
                     {{ "{:,.0f}".format(product.giaBan|float) }}đ
@@ -114,13 +113,10 @@
                 {% if product.soLuong > 0 %}
 
                 <button class="btn btn-success px-4"
+                        type="button"
                         onclick='addToCart(
-                            {{ product.maSanPham|tojson }},
-                            {{ product.tenSanPham|tojson }},
-                            {{ product.giaBan|tojson }},
-                            {{ product.hinhAnh|tojson }},
-                            {{ product.maDanhMuc|tojson }}
-                        )'>
+                            {{ product.maSanPham|tojson }})'
+                >
                     🛒 Thêm vào giỏ
                 </button>
 
@@ -225,12 +221,9 @@
 
                             <button
                                 class="btn btn-add-to-cart w-100"
+                                type="button"
                                 onclick='addToCart(
                                     {{ p.maSanPham|tojson }},
-                                    {{ p.tenSanPham|tojson }},
-                                    {{ p.giaBan|tojson }},
-                                    {{ p.hinhAnh|tojson }},
-                                    {{ p.maDanhMuc|tojson }}
                                 )'
                             >
                                 🛒 Thêm vào giỏ

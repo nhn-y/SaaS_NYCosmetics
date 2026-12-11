@@ -1,3 +1,6 @@
+// Tien to URL theo slug cua hang, vi du /nycosmetics.
+const storeUrl = (path) => `${window.STORE_BASE_PATH || ''}${path.startsWith('/') ? path : '/' + path}`;
+
 function cancelOrder(maDonHang) {
 
     const confirmCancel = confirm(
@@ -10,7 +13,7 @@ function cancelOrder(maDonHang) {
 
 
     fetch(
-        `/api/orders/${maDonHang}/cancel`,
+        storeUrl(`/api/orders/${maDonHang}/cancel`),
         {
             method: "POST"
         }

@@ -21,7 +21,7 @@ def load_behavior_dataframe():
         data.append({
             "maHanhVi": hv.maHanhVi,
             "userId": hv.userId,
-            "maSanPham": hv.maSanPham,
+            "maSanPham": hv.sanPham.maSanPham if hv.sanPham else None,
             "loaiHanhVi": hv.loaiHanhVi,
             "thoiGian": hv.thoiGian
         })

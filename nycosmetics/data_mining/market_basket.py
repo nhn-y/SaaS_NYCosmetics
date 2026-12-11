@@ -2,37 +2,43 @@ import pandas as pd
 from collections import defaultdict
 from mlxtend.preprocessing import TransactionEncoder
 from mlxtend.frequent_patterns import apriori, association_rules
-from nycosmetics.models import db, DonHang, ChiTietDonHang
+from nycosmetics.models import db, DonHang, ChiTietDonHang, SanPham
 from nycosmetics import app
 
 # 1. LẤY GIAO DỊCH
+def load_transactions(cua_hang_id=None):
+    query = DonHang.query.filter(
+        DonHang.trangThai.in_([
+            "ChoXacNhan",
+            "DaXacNhan",
+            "DangGiao",
+            "DaGiao",
+            "HoanThanh",
+            "DaHuy"
+        ])
+    )
 
-def load_transactions():
+    # Lọc theo cửa hàng nếu có truyền ID
+    if cua_hang_id is not None:
+        query = query.filter(
+            DonHang.cua_hang_id == cua_hang_id
+        )
 
-    orders = DonHang.query.filter(
-        DonHang.trangThai.in_(["ChoXacNhan", "DaXacNhan", "DangGiao", "DaGiao", "HoanThanh", "DaHuy"])
-    ).all()
+    orders = query.all()
 
     transactions = []
 
     for order in orders:
-
         products = set()
 
         for detail in order.chiTietDonHangs:
-
-            products.add(
-                detail.maSanPham
-            )
+            if detail.sanPham:
+                products.add(detail.sanPham.maSanPham)
 
         if len(products) >= 2:
-
-            transactions.append(
-                list(products)
-            )
+            transactions.append(list(products))
 
     return transactions
-
 # 2. ONE-HOT ENCODING
 
 def encode_transactions(transactions):
@@ -100,23 +106,21 @@ def filter_rules(rules):
 
     return rules
 
-def get_apriori_rules():
+def get_apriori_rules(cua_hang_id=None):
 
-    transactions = load_transactions()
+    transactions = load_transactions(
+        cua_hang_id=cua_hang_id
+    )
 
     if not transactions:
         return pd.DataFrame()
 
-    df_transactions = encode_transactions(
-        transactions
-    )
+    df_transactions = encode_transactions(transactions)
 
     if df_transactions.empty:
         return pd.DataFrame()
 
-    frequent_itemsets = run_apriori(
-        df_transactions
-    )
+    frequent_itemsets = run_apriori(df_transactions)
 
     if frequent_itemsets.empty:
         return pd.DataFrame()
@@ -129,18 +133,17 @@ def get_apriori_rules():
     if rules.empty:
         return pd.DataFrame()
 
-    filtered_rules = filter_rules(
-        rules
-    )
-
-    return filtered_rules
+    return filter_rules(rules)
 
 def get_recommended_product_ids(
     ma_san_pham,
-    limit=4
+    limit=4,
+    cua_hang_id=None
 ):
 
-    rules = get_apriori_rules()
+    rules = get_apriori_rules(
+        cua_hang_id=cua_hang_id
+    )
 
     if rules.empty:
         return []
@@ -152,21 +155,16 @@ def get_recommended_product_ids(
         antecedents = rule["antecedents"]
         consequents = rule["consequents"]
 
-        # Sản phẩm đang xem phải nằm trong antecedent
         if ma_san_pham not in antecedents:
             continue
 
-        # Lấy sản phẩm ở consequent
         for product_id in consequents:
 
             if product_id == ma_san_pham:
                 continue
 
             if product_id not in recommended_ids:
-
-                recommended_ids.append(
-                    product_id
-                )
+                recommended_ids.append(product_id)
 
             if len(recommended_ids) >= limit:
                 return recommended_ids

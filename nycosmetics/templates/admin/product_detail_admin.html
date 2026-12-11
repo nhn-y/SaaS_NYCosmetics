@@ -75,12 +75,11 @@
 
                 <p>
                     <strong>Danh mục:</strong>
-                    {{ product.danhMucRef.tenDanhMuc }}
-                </p>
+                    {{ product.danhMuc.tenDanhMuc if product.danhMuc else 'Chưa phân loại' }}                </p>
 
                 <p>
                     <strong>Thương hiệu:</strong>
-                    {{ product.thuongHieuRef.tenThuongHieu }}
+                    {{ product.thuongHieu.tenThuongHieu if product.thuongHieu else 'Chưa có thương hiệu' }}
                 </p>
 
                 <h4 class="product-price">
@@ -119,11 +118,11 @@
 
                 <button class="btn btn-success px-4"
                         onclick='addStaffToCart(
-                            {{ product.maSanPham|tojson }},
+                            {{ product.id|tojson }},
                             {{ product.tenSanPham|tojson }},
                             {{ product.giaBan|tojson }},
                             {{ product.hinhAnh|tojson }},
-                            {{ product.maDanhMuc|tojson }}
+                            {{ product.danhMuc_id|tojson }}
                         )'>
                     🛒 Thêm vào đơn hàng
                 </button>
@@ -241,11 +240,11 @@
                             <button
                                 class="btn btn-add-to-cart w-100"
                                 onclick='addStaffToCart(
-                                    {{ p.maSanPham|tojson }},
+                                    {{ p.id|tojson }},
                                     {{ p.tenSanPham|tojson }},
                                     {{ p.giaBan|tojson }},
                                     {{ p.hinhAnh|tojson }},
-                                    {{ p.maDanhMuc|tojson }}
+                                    {{ p.danhMuc_id|tojson }}
                                 )'
                             >
                                 🛒 Thêm vào đơn hàng

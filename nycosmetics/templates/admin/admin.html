@@ -1088,7 +1088,7 @@
                             </td>
 
                             <td>
-                                {{ order.khachHangRef.dienThoai }}
+                                {{ order.khachHang.dienThoai if order.khachHang else 'Khách hàng không xác định' }}
                             </td>
 
                             <td>
@@ -1190,7 +1190,7 @@
                             </td>
 
                             <td>
-                                {{ order.khachHangRef.dienThoai }}
+                                {{ order.khachHang.dienThoai if order.khachHang else 'Khách hàng không xác định' }}
                             </td>
 
                             <td>

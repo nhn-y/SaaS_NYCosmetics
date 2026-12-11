@@ -1,3 +1,6 @@
+// Tien to URL theo slug cua hang, vi du /nycosmetics.
+const storeUrl = (path) => `${window.STORE_BASE_PATH || ''}${path.startsWith('/') ? path : '/' + path}`;
+
 async function startForgotPassword() {
     // BƯỚC 1: HIỆN POPUP NHẬP USERNAME & EMAIL
     const { value: userInfo } = await Swal.fire({
@@ -24,7 +27,7 @@ async function startForgotPassword() {
             }
 
             // Gọi API gửi OTP và kiểm tra dữ liệu
-            return fetch('/api/send-otp', {
+            return fetch(storeUrl('/api/send-otp'), {
                 method: 'POST',
                 headers: {'Content-Type': 'application/json'},
                 body: JSON.stringify({
@@ -69,7 +72,7 @@ async function startForgotPassword() {
                     return false;
                 }
 
-                return fetch('/api/verify-reset', {
+                return fetch(storeUrl('/api/verify-reset'), {
                     method: 'POST',
                     headers: {'Content-Type': 'application/json'},
                     body: JSON.stringify({

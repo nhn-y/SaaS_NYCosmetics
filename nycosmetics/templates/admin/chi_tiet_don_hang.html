@@ -91,14 +91,10 @@
             <div class="col-md-6">
                 <p>
                     <strong>Khách hàng:</strong>
-
-                    {{ don_hang.khachHangRef.name }}
-                </p>
-
+                    {{ don_hang.khachHang.name if don_hang.khachHang else 'Khách hàng không xác định' }}                </p>
                 <p>
                     <strong>SDT khách hàng:</strong>
-
-                    {{ don_hang.khachHangRef.dienThoai }}
+                    {{ don_hang.khachHang.dienThoai if don_hang.khachHang else 'Khách hàng không xác định' }}
                 </p>
 
             </div>
