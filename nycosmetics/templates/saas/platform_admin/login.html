@@ -1,0 +1,7 @@
+{% extends "platform/base.html" %}{% block body %}
+<div class="panel login"><div class="brand" style="color:#17233c">NYSaaS <small style="color:#778198">PLATFORM ADMIN</small></div>
+<h1>Đăng nhập quản trị</h1><p class="muted">Dành riêng cho quản trị viên nền tảng NYSaaS.</p>
+{% if error %}<p style="color:#b83c4a">{{ error }}</p>{% endif %}
+<form method="post"><label>Tên đăng nhập</label><input name="username" required autofocus>
+<label>Mật khẩu</label><input type="password" name="password" required>
+<button type="submit">Đăng nhập</button></form></div>{% endblock %}

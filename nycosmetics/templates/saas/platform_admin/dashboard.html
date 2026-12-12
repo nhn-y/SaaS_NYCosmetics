@@ -1,0 +1,15 @@
+{% extends "platform/base.html" %}{% block body %}<div class="shell">
+{% include "platform/nav.html" %}<main><div class="top"><div><h1>Tổng quan nền tảng</h1><div class="muted">Theo dõi tình hình hoạt động NYSaaS</div></div></div>
+<div class="grid">
+<div class="card">Tài khoản SaaS<div class="metric">{{ total_accounts }}</div></div>
+<div class="card">Tổng cửa hàng<div class="metric">{{ total_stores }}</div></div>
+<div class="card">Đang hoạt động<div class="metric">{{ active_stores }}</div></div>
+<div class="card">Đang tạm ngưng<div class="metric">{{ suspended_stores }}</div></div>
+<div class="card">Sắp hết hạn (7 ngày)<div class="metric">{{ expiring }}</div></div>
+<div class="card">Đã hết hạn<div class="metric">{{ expired }}</div></div>
+</div>
+<div class="panel"><h2>Cửa hàng mới tạo</h2><div class="table-wrap"><table><tr><th>Cửa hàng</th><th>Chủ tài khoản</th><th>Slug</th><th>Trạng thái</th><th>Ngày tạo</th></tr>
+{% for s in recent_stores %}<tr><td>{{ s.ten_cua_hang }}</td><td>{{ s.tai_khoan_saas.ho_ten }}</td><td>{{ s.slug }}</td><td><span class="status">{{ s.trang_thai }}</span></td><td>{{ s.created_at.strftime('%d/%m/%Y') if s.created_at else '' }}</td></tr>{% else %}<tr><td colspan="5">Chưa có cửa hàng.</td></tr>{% endfor %}</table></div></div>
+<div class="panel" style="margin-top:18px"><h2>Thanh toán gần đây</h2><div class="table-wrap"><table><tr><th>Mã giao dịch</th><th>Cửa hàng</th><th>Số tiền</th><th>Trạng thái</th><th>Ngày tạo</th></tr>
+{% for p in recent_payments %}<tr><td>{{ p.ma_giao_dich }}</td><td>{{ p.dang_ky_dich_vu.cua_hang.ten_cua_hang }}</td><td>{{ "{:,.0f}".format(p.so_tien) }} {{ p.don_vi_tien_te }}</td><td>{{ p.trang_thai }}</td><td>{{ p.created_at.strftime('%d/%m/%Y %H:%M') if p.created_at else '' }}</td></tr>{% else %}<tr><td colspan="5">Chưa có giao dịch.</td></tr>{% endfor %}</table></div></div>
+</main></div>{% endblock %}

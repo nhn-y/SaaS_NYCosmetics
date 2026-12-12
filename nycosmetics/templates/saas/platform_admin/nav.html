@@ -1,0 +1,6 @@
+<aside class="side"><div class="brand">NYSaaS<small>PLATFORM ADMIN</small></div><div class="nav">
+<a href="{{ url_for('platform.dashboard') }}">Tổng quan</a><a href="{{ url_for('platform.accounts') }}">Tài khoản SaaS</a>
+<a href="{{ url_for('platform.stores') }}">Tất cả cửa hàng</a><a href="{{ url_for('platform.plans') }}">Gói dịch vụ</a>
+<a href="{{ url_for('platform.subscriptions') }}">Đăng ký dịch vụ</a><a href="{{ url_for('platform.payments') }}">Thanh toán</a>
+<a href="{{ url_for('platform.activity') }}">Nhật ký hệ thống</a></div>
+<form method="post" action="{{ url_for('platform.logout') }}"><button class="secondary" style="width:100%;margin-top:20px">Đăng xuất</button></form></aside>
