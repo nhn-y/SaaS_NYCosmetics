@@ -1200,68 +1200,40 @@ def register_routes(app):
             )
 
             try:
+                # Lấy ID cửa hàng hiện tại
+                store_id = g.cua_hang.id
 
-                # =========================
                 # TẠO ADMIN
-                # =========================
-
                 if role == "admin":
-
                     user = Admin(
-
+                        cua_hang_id=store_id,
                         name=name,
-
                         username=username,
-
                         password=password_hash,
-
                         userRole=UserRole.ADMIN,
-
                         avatar=None,
-
                         email=email or None,
-
                         dienThoai=dien_thoai or None,
-
                         type="admin",
-
                         maAdmin=dao.generate_admin_code()
-
                     )
 
-
-                # =========================
                 # TẠO NHÂN VIÊN
-                # =========================
-
                 else:
-
                     user = NhanVien(
-
+                        cua_hang_id=store_id,
                         name=name,
-
                         username=username,
-
                         password=password_hash,
-
                         userRole=UserRole.NHAN_VIEN,
-
                         avatar=None,
-
                         email=email or None,
-
                         dienThoai=dien_thoai or None,
-
                         type="nhanVien",
-
                         maNhanVien=dao.generate_employee_code(),
-
                         trangThai=True
-
                     )
-
                 db.session.add(user)
-
                 db.session.commit()
 
                 flash(
@@ -1275,11 +1247,8 @@ def register_routes(app):
                     )
                 )
 
-
             except Exception as e:
-
                 db.session.rollback()
-
                 print(
                     "Lỗi thêm tài khoản:",
                     e
@@ -1315,9 +1284,7 @@ def register_routes(app):
                 url_for("account_management")
             )
 
-        user = dao.get_account_by_id(
-            user_id
-        )
+        user = dao.get_account_by_id(user_id, g.cua_hang.id)
 
         if not user:
             flash(
@@ -1526,6 +1493,7 @@ def register_routes(app):
             "admin/sua_tai_khoan.html",
             user=user
         )
+
 # TẠO ĐƠN HÀNG
     @tenant_route("/admin/gio-hang")
     @login_required
