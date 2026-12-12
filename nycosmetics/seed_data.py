@@ -11,6 +11,7 @@ from nycosmetics.models import (
     TaiKhoanSaaS,
     CuaHang,
     CauHinhGiaoDien,
+    GoiDichVu,
     Admin,
     NhanVien,
     KhachHang,
@@ -18,7 +19,6 @@ from nycosmetics.models import (
     ThuongHieu,
     SanPham,
 )
-
 
 # ============================================================
 # CẤU HÌNH ĐƯỜNG DẪN DỮ LIỆU
@@ -32,6 +32,7 @@ def load_json(file_name):
     file_path = DATA_DIR / file_name
     with file_path.open("r", encoding="utf-8") as file:
         return json.load(file)
+
 
 # ============================================================
 # THÔNG TIN TÀI KHOẢN QUẢN TRỊ VIÊN NYSaaS
@@ -50,12 +51,12 @@ SAAS_PASSWORD = "SaaS@123456"
 STORE_NAME = "NYCosmetics"
 STORE_SLUG = "nycosmetics"
 
+
 # ============================================================
 # TẠO QUẢN TRỊ VIÊN NỀN TẢNG NYSaaS
 # ============================================================
 
 def create_platform_admin():
-
     admin = AdminNYSaaS.query.filter_by(
         username=PLATFORM_ADMIN_USERNAME
     ).first()
@@ -78,12 +79,12 @@ def create_platform_admin():
     print("Đã tạo tài khoản quản trị viên NYSaaS")
     return admin
 
+
 # ============================================================
 # TẠO TÀI KHOẢN SaaS
 # ============================================================
 
 def create_saas_account():
-
     account = TaiKhoanSaaS.query.filter_by(
         username=SAAS_USERNAME
     ).first()
@@ -114,7 +115,6 @@ def create_saas_account():
 # ============================================================
 
 def create_store(account):
-
     store = CuaHang.query.filter_by(
         slug=STORE_SLUG
     ).first()
@@ -163,13 +163,52 @@ def create_store(account):
     db.session.flush()
     return store
 
+# Tạo gói dịch vụ
+def create_service_packages():
+    packages = [
+        {
+            "ten_goi": "Gói Cơ Bản (Starter)",
+            "mo_ta": "Phù hợp cho cửa hàng mỹ phẩm nhỏ mới bắt đầu kinh doanh.",
+            "gia": 299000,
+            "thoi_han_ngay": 30,
+            "gioi_han_nhan_vien": 3,
+            "gioi_han_san_pham": 200,
+            "gioi_han_cua_hang": 1,
+        },
+        {
+            "ten_goi": "Gói Chuyên Nghiệp (Pro)",
+            "mo_ta": "Đầy đủ tính năng quản lý kho, đơn hàng và phân tích hành vi khách hàng.",
+            "gia": 599000,
+            "thoi_han_ngay": 30,
+            "gioi_han_nhan_vien": 10,
+            "gioi_han_san_pham": 1000,
+            "gioi_han_cua_hang": 1,
+        },
+        {
+            "ten_goi": "Gói Doanh Nghiệp (Enterprise)",
+            "mo_ta": "Không giới hạn quy mô sản phẩm và nhân sự, tối ưu vận hành.",
+            "gia": 1199000,
+            "thoi_han_ngay": 30,
+            "gioi_han_nhan_vien": 50,
+            "gioi_han_san_pham": 10000,
+            "gioi_han_cua_hang": 1,
+        },
+    ]
+
+    for pkg in packages:
+        existing = GoiDichVu.query.filter_by(ten_goi=pkg["ten_goi"]).first()
+        if not existing:
+            db.session.add(GoiDichVu(**pkg, trang_thai="ACTIVE"))
+
+    db.session.flush()
+    print("Đã khởi tạo dữ liệu mẫu cho bảng goi_dich_vu")
+
 
 # ============================================================
 # TẠO ADMIN CỬA HÀNG
 # ============================================================
 
 def create_admin(store_id):
-
     admin = Admin.query.filter_by(
         cua_hang_id=store_id,
         username="admin"
@@ -203,7 +242,6 @@ def create_admin(store_id):
 # ============================================================
 
 def create_nhan_vien(store_id):
-
     nhan_vien = NhanVien.query.filter_by(
         cua_hang_id=store_id,
         username="nhanvien01"
@@ -240,7 +278,6 @@ def create_nhan_vien(store_id):
 # ============================================================
 
 def create_khach_hang(store_id):
-
     khach_hang = KhachHang.query.filter_by(
         cua_hang_id=store_id,
         username="khachhang01"
@@ -279,7 +316,6 @@ def create_khach_hang(store_id):
 # ============================================================
 
 def import_categories(store_id):
-
     categories = load_json("category.json")
     count = 0
 
@@ -314,7 +350,6 @@ def import_categories(store_id):
 # ============================================================
 
 def import_brands(store_id):
-
     brands = load_json("brand.json")
     count = 0
 
@@ -351,7 +386,6 @@ def import_brands(store_id):
 # ============================================================
 
 def import_products(store_id):
-
     # Lấy danh mục và thương hiệu theo cửa hàng hiện tại
     categories = {
         item.maDanhMuc: item
@@ -431,7 +465,6 @@ def import_products(store_id):
 # ============================================================
 
 def check_database_tables():
-
     print("\nSỐ BẢNG ĐƯỢC KHAI BÁO TRONG MODEL:")
     print(len(db.metadata.tables))
 
@@ -461,7 +494,7 @@ if __name__ == "__main__":
 
             # Tạo tài khoản quản trị viên nền tảng NYSaaS
             create_platform_admin()
-
+            create_service_packages()
             # # Tạo tài khoản SaaS và cửa hàng
             # account = create_saas_account()
             # store = create_store(account)
