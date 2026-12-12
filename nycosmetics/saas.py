@@ -259,8 +259,23 @@ def logout():
     session.pop("saas_account_id", None)
     session.pop("saas_account_name", None)
     session.pop("pending_goi_id", None)
+    session.pop("pending_dang_ky_id", None)
     return redirect(url_for("public.home"))
 
+# @public_bp.route("/dang-ky-goi/<int:goi_id>", methods=["POST"])
+# def dang_ky_goi(goi_id):
+#     saas_id = session.get("saas_account_id")
+#     if not saas_id:
+#         session["pending_goi_id"] = goi_id
+#         return redirect(url_for("public.login", account_type="SAAS", goi_id=goi_id))
+#
+#     goi = dao.get_service_plan(goi_id, active_only=True)
+#     if not goi:
+#         abort(404)
+#
+#     session["selected_plan_id"] = goi.id
+#     flash(f"Bạn đã xác nhận chọn gói '{goi.ten_goi}'. Hãy thiết lập thông tin cửa hàng để kích hoạt!", "success")
+#     return redirect(url_for("nysaas.dashboard"))
 
 @public_bp.route("/dang-ky-goi/<int:goi_id>", methods=["POST"])
 def dang_ky_goi(goi_id):
@@ -274,8 +289,81 @@ def dang_ky_goi(goi_id):
         abort(404)
 
     session["selected_plan_id"] = goi.id
-    flash(f"Bạn đã xác nhận chọn gói '{goi.ten_goi}'. Hãy thiết lập thông tin cửa hàng để kích hoạt!", "success")
-    return redirect(url_for("nysaas.dashboard"))
+    session["subscription_status"] = "PENDING"
+    return redirect(url_for("public.thanh_toan_goi", goi_id=goi.id))
+
+
+@public_bp.route("/thanh-toan-goi/<int:goi_id>", methods=["GET"])
+def thanh_toan_goi(goi_id):
+    saas_id = session.get("saas_account_id")
+    if not saas_id:
+        session["pending_goi_id"] = goi_id
+        return redirect(url_for("public.login", account_type="SAAS", goi_id=goi_id))
+
+    goi = dao.get_service_plan(goi_id, active_only=True)
+    if not goi:
+        abort(404)
+
+    bank_id = "VCB"
+    bank_account = "9869997080"
+    momo_phone = "0869997080"
+    account_holder = "NGUYEN THI NGOC NGOAN"
+
+    so_tien = int(goi.gia)
+    ma_giao_dich = f"NYSAAS G{goi.id} U{saas_id} {datetime.now().strftime('%H%M%S')}"
+
+    vietqr_url = (
+        f"https://img.vietqr.io/image/{bank_id}-{bank_account}-compact2.png"
+        f"?amount={so_tien}&addInfo={ma_giao_dich}&accountName={account_holder}"
+    )
+    momo_qr_data = f"2|99|{momo_phone}|{account_holder}||0|0|{so_tien}|{ma_giao_dich}|transfer_myqr"
+
+    ngay_ket_thuc = datetime.now() + timedelta(days=goi.thoi_han_ngay)
+    ngay_ket_thuc_str = f"{ngay_ket_thuc.day} tháng {ngay_ket_thuc.month}, {ngay_ket_thuc.year}"
+
+    return render_template(
+        "saas/nysaas/payment.html",
+        goi=goi,
+        ngay_ket_thuc_str=ngay_ket_thuc_str,
+        ma_giao_dich=ma_giao_dich,
+        bank_id=bank_id,
+        bank_account=bank_account,
+        momo_phone=momo_phone,
+        account_holder=account_holder,
+        vietqr_url=vietqr_url,
+        momo_qr_data=momo_qr_data
+    )
+
+
+@public_bp.route("/thanh-toan-goi/<int:goi_id>", methods=["POST"])
+def xac_nhan_thanh_toan(goi_id):
+    saas_id = session.get("saas_account_id")
+    if not saas_id:
+        return redirect(url_for("public.login", account_type="SAAS"))
+
+    goi = dao.get_service_plan(goi_id, active_only=True)
+    if not goi:
+        abort(404)
+
+    phuong_thuc = request.form.get("phuong_thuc", "MOMO")
+    ma_giao_dich = (request.form.get("ma_giao_dich") or f"TXN-{int(datetime.now().timestamp())}").strip()
+
+    session["selected_plan_id"] = goi.id
+    session["selected_payment_method"] = phuong_thuc
+    session["subscription_status"] = "ACTIVE"
+
+    ten_kenh = "Ví điện tử MoMo" if phuong_thuc == "MOMO" else "Chuyển khoản Ngân hàng (VietQR)"
+    flash(
+        f"Thanh toán thành công {goi.gia:,.0f}đ qua {ten_kenh} (Mã GD: {ma_giao_dich}). Gói '{goi.ten_goi}' đã sẵn sàng kích hoạt!",
+        "success"
+    )
+    return redirect(url_for("public.home"))
+
+
+@public_bp.route("/huy-thanh-toan", methods=["GET"])
+def huy_thanh_toan():
+    session["subscription_status"] = "CANCELLED"
+    return redirect(url_for("public.home") + "#bang-gia")
 
 @platform_admin_bp.route("/logout", methods=["POST"])
 @platform_required

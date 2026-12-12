@@ -1,0 +1,257 @@
+{% extends 'saas/nysaas/base.html' %}
+
+{% block title %}Hoàn tất thanh toán - NYSaaS{% endblock %}
+
+{% block extra_css %}
+<style>
+    .payment-card {
+        border-radius: 24px;
+    }
+    .payment-option {
+        border: 1.5px solid #dee2e6;
+        border-radius: 16px;
+        padding: 16px 20px;
+        cursor: pointer;
+        transition: all 0.2s ease;
+        background: #fff;
+    }
+    .payment-option:hover {
+        border-color: #13c54a;
+    }
+    .payment-option.active {
+        border-color: #13c54a;
+        background-color: #f4fdf7;
+        box-shadow: 0 0 0 1px #13c54a;
+    }
+    .payment-details {
+        display: none;
+        margin-top: 16px;
+        padding-top: 16px;
+        border-top: 1px dashed #c3e6cb;
+    }
+    .payment-option.active .payment-details {
+        display: block;
+    }
+    .badge-momo {
+        background-color: #a50064;
+        color: #fff;
+        font-weight: 700;
+        padding: 4px 12px;
+        border-radius: 8px;
+        font-size: 0.8rem;
+    }
+    .badge-bank {
+        background-color: #0d6efd;
+        color: #fff;
+        font-weight: 700;
+        padding: 4px 12px;
+        border-radius: 8px;
+        font-size: 0.8rem;
+    }
+    .btn-copy {
+        border: 1px solid #ced4da;
+        background: #f8f9fa;
+        border-radius: 6px;
+        padding: 1px 8px;
+        font-size: 0.75rem;
+        cursor: pointer;
+    }
+    .btn-copy:hover {
+        background: #e9ecef;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="container py-5">
+    <div class="row justify-content-center">
+        <div class="col-lg-6 col-md-8">
+            <div class="card border-0 shadow-sm p-4 p-md-5 payment-card">
+                <!-- Tiêu đề & Nút quay lại (hủy giao dịch PENDING) -->
+                <div class="d-flex align-items-center justify-content-between mb-4">
+                    <div class="d-flex align-items-center">
+                        <a href="{{ url_for('public.huy_thanh_toan') }}" class="text-decoration-none text-dark fs-3 me-3 lh-1">&lsaquo;</a>
+                        <h4 class="fw-bold mb-0">Hoàn tất thanh toán</h4>
+                    </div>
+                    <span class="badge bg-warning text-dark rounded-pill px-3 py-2 small" id="countdownBadge">
+                        Giữ mã: 15:00
+                    </span>
+                </div>
+
+                <!-- Tóm tắt gói dịch vụ đã chọn -->
+                <div class="p-3 mb-4" style="background-color: #f4fdf7; border: 1px solid #c3e6cb; border-radius: 16px;">
+                    <div class="d-flex justify-content-between align-items-center">
+                        <div>
+                            <span class="badge text-white mb-1 rounded-pill" style="background-color: #13c54a;">Gói dịch vụ NYSaaS</span>
+                            <h5 class="fw-bold mb-0 text-dark">{{ goi.ten_goi }}</h5>
+                        </div>
+                        <div class="text-end">
+                            <div class="fw-bold fs-5" style="color: #13c54a;">{{ "{:,.0f}".format(goi.gia) }} đ</div>
+                            <small class="text-muted">Chu kỳ {{ goi.thoi_han_ngay }} ngày</small>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Form xác nhận thanh toán -->
+                <form method="POST" action="{{ url_for('public.xac_nhan_thanh_toan', goi_id=goi.id) }}">
+                    <input type="hidden" name="ma_giao_dich" value="{{ ma_giao_dich }}">
+
+                    <div class="d-flex flex-column gap-3 mb-4">
+
+                        <!-- 1. VÍ ĐIỆN TỬ MOMO -->
+                        <div class="payment-option active" data-method="MOMO">
+                            <div class="d-flex align-items-center gap-3">
+                                <input class="form-check-input mt-0" type="radio" name="phuong_thuc" value="MOMO" checked>
+                                <span class="badge-momo">MoMo</span>
+                                <span class="fw-semibold">Thanh toán qua Ví điện tử MoMo</span>
+                            </div>
+                            <div class="payment-details text-center">
+                                <p class="small text-muted mb-2">
+                                    Mở ứng dụng <strong>MoMo</strong> và quét mã QR bên dưới để thanh toán
+                                </p>
+                                <div class="bg-white p-3 d-inline-block border mb-3" style="border-radius: 14px;">
+                                    <img src="https://api.qrserver.com/v1/create-qr-code/?size=200x200&data={{ momo_qr_data | urlencode }}"
+                                         alt="QR MoMo" width="200" height="200">
+                                </div>
+                                <div class="small text-start bg-white p-3 border" style="border-radius: 12px;">
+                                    <div class="d-flex justify-content-between align-items-center mb-2">
+                                        <span class="text-muted">Số ví MoMo nhận:</span>
+                                        <div>
+                                            <strong id="copyMomoPhone">{{ momo_phone }}</strong>
+                                            <button type="button" class="btn-copy ms-1" onclick="copyText('copyMomoPhone', this)">Chép</button>
+                                        </div>
+                                    </div>
+                                    <div class="d-flex justify-content-between mb-2">
+                                        <span class="text-muted">Chủ ví:</span>
+                                        <strong>{{ account_holder }}</strong>
+                                    </div>
+                                    <div class="d-flex justify-content-between mb-2">
+                                        <span class="text-muted">Số tiền:</span>
+                                        <strong style="color: #a50064;">{{ "{:,.0f}".format(goi.gia) }} đ</strong>
+                                    </div>
+                                    <div class="d-flex justify-content-between align-items-center">
+                                        <span class="text-muted">Lời nhắn chuyển tiền:</span>
+                                        <div>
+                                            <strong class="text-danger" id="copyMomoNote">{{ ma_giao_dich }}</strong>
+                                            <button type="button" class="btn-copy ms-1" onclick="copyText('copyMomoNote', this)">Chép</button>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- 2. CHUYỂN KHOẢN NGÂN HÀNG (VIETQR ĐỘNG) -->
+                        <div class="payment-option" data-method="BANK_TRANSFER">
+                            <div class="d-flex align-items-center gap-3">
+                                <input class="form-check-input mt-0" type="radio" name="phuong_thuc" value="BANK_TRANSFER">
+                                <span class="badge-bank">Ngân hàng</span>
+                                <span class="fw-semibold">Chuyển khoản Ngân hàng (VietQR)</span>
+                            </div>
+                            <div class="payment-details text-center">
+                                <p class="small text-muted mb-2">
+                                    Quét mã <strong>VietQR</strong> bằng app Ngân hàng bất kỳ (tự động điền sẵn số tiền &amp; nội dung)
+                                </p>
+                                <div class="bg-white p-2 d-inline-block border mb-3" style="border-radius: 14px;">
+                                    <img src="{{ vietqr_url }}" alt="VietQR Ngân hàng" style="max-width: 220px;">
+                                </div>
+                                <div class="small text-start bg-white p-3 border" style="border-radius: 12px;">
+                                    <div class="d-flex justify-content-between mb-2">
+                                        <span class="text-muted">Ngân hàng:</span>
+                                        <strong>{{ bank_id }}</strong>
+                                    </div>
+                                    <div class="d-flex justify-content-between align-items-center mb-2">
+                                        <span class="text-muted">Số tài khoản:</span>
+                                        <div>
+                                            <strong id="copyBankAcc">{{ bank_account }}</strong>
+                                            <button type="button" class="btn-copy ms-1" onclick="copyText('copyBankAcc', this)">Chép</button>
+                                        </div>
+                                    </div>
+                                    <div class="d-flex justify-content-between mb-2">
+                                        <span class="text-muted">Chủ tài khoản:</span>
+                                        <strong>{{ account_holder }}</strong>
+                                    </div>
+                                    <div class="d-flex justify-content-between mb-2">
+                                        <span class="text-muted">Số tiền:</span>
+                                        <strong style="color: #13c54a;">{{ "{:,.0f}".format(goi.gia) }} đ</strong>
+                                    </div>
+                                    <div class="d-flex justify-content-between align-items-center">
+                                        <span class="text-muted">Nội dung CK:</span>
+                                        <div>
+                                            <strong class="text-danger" id="copyBankNote">{{ ma_giao_dich }}</strong>
+                                            <button type="button" class="btn-copy ms-1" onclick="copyText('copyBankNote', this)">Chép</button>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                    </div>
+
+                    <!-- Thông tin thời hạn & Tổng thanh toán -->
+                    <div class="border-top pt-3 mb-4">
+                        <div class="d-flex justify-content-between text-muted mb-2">
+                            <span>Thời gian kết thúc dự kiến</span>
+                            <strong class="text-dark">{{ ngay_ket_thuc_str }}</strong>
+                        </div>
+                        <div class="d-flex justify-content-between align-items-center">
+                            <span class="fw-bold fs-6">Thanh toán hôm nay</span>
+                            <span class="fw-bold fs-5" style="color: #13c54a;">{{ "{:,.0f}".format(goi.gia) }} đ</span>
+                        </div>
+                    </div>
+
+                    <button type="submit" class="btn w-100 py-3 fw-bold text-white rounded-pill shadow-sm fs-6" style="background-color: #13c54a;">
+                        Tôi đã thanh toán &amp; Hoàn tất đăng ký
+                    </button>
+
+                    <p class="text-muted small text-center mt-3 mb-0">
+                        Bằng việc xác nhận, gói dịch vụ sẽ chuyển sang trạng thái ACTIVE trên hệ thống NYSaaS.
+                    </p>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+function copyText(elementId, btn) {
+    event.stopPropagation();
+    const text = document.getElementById(elementId).innerText.trim();
+    navigator.clipboard.writeText(text).then(() => {
+        const old = btn.innerText;
+        btn.innerText = 'Đã chép';
+        setTimeout(() => btn.innerText = old, 1500);
+    });
+}
+
+document.addEventListener('DOMContentLoaded', function () {
+    const options = document.querySelectorAll('.payment-option');
+    options.forEach(opt => {
+        opt.addEventListener('click', function () {
+            options.forEach(o => o.classList.remove('active'));
+            this.classList.add('active');
+            const radio = this.querySelector('input[type="radio"]');
+            if (radio) radio.checked = true;
+        });
+    });
+
+    // Đếm ngược 15 phút giữ mã giao dịch
+    let seconds = 15 * 60;
+    const badge = document.getElementById('countdownBadge');
+    const timer = setInterval(() => {
+        seconds--;
+        if (seconds <= 0) {
+            clearInterval(timer);
+            badge.innerText = 'Hết hạn giữ mã';
+            badge.classList.replace('bg-warning', 'bg-danger');
+            badge.classList.replace('text-dark', 'text-white');
+            return;
+        }
+        const m = String(Math.floor(seconds / 60)).padStart(2, '0');
+        const s = String(seconds % 60).padStart(2, '0');
+        badge.innerText = `Giữ mã: ${m}:${s}`;
+    }, 1000);
+});
+</script>
+{% endblock %}
