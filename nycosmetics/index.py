@@ -57,15 +57,26 @@ def register_routes(app):
 
     @app.url_defaults
     def inject_store_slug(endpoint, values):
-        """Tu dong them slug vao URL storefront, khong them vao static/root SaaS."""
-        store = getattr(g, "cua_hang", None)
-        if not store or endpoint == 'static' or endpoint.startswith('saas.') or endpoint.startswith('platform_admin.'):
+        # Không tự động thêm store_slug vào các Blueprint hệ thống
+        excluded_prefixes = (
+            "static",
+            "public.",
+            "nysaas.",
+            "platform_admin."
+        )
+
+        if endpoint == "static" or endpoint.startswith(excluded_prefixes):
             return
+
+        store = getattr(g, "cua_hang", None)
+
+        if store is None:
+            return
+
         if values is not None and "store_slug" not in values:
             values["store_slug"] = store.slug
 
-
-    # TRANG CHỦ
+    # TRANG CHỦ CỬA HÀNG
     @tenant_route("/")
     def index():
         page = request.args.get("page", 1, type=int)
@@ -3359,11 +3370,10 @@ def register_routes(app):
 def get_user(user_id):
     return dao.get_user_by_userid(int(user_id))
 
-
-from nycosmetics.saas import nysaas_bp, platform_admin_bp
-
 register_routes(app)
 
+from nycosmetics.saas import public_bp, nysaas_bp, platform_admin_bp
+app.register_blueprint(public_bp)
 app.register_blueprint(nysaas_bp)
 app.register_blueprint(platform_admin_bp)
 if __name__ == "__main__":

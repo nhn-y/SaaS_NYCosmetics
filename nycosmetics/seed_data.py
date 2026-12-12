@@ -7,6 +7,7 @@ from werkzeug.security import generate_password_hash
 from nycosmetics import app, db
 from nycosmetics.models import (
     UserRole,
+    AdminNYSaaS,
     TaiKhoanSaaS,
     CuaHang,
     CauHinhGiaoDien,
@@ -32,6 +33,12 @@ def load_json(file_name):
     with file_path.open("r", encoding="utf-8") as file:
         return json.load(file)
 
+# ============================================================
+# THÔNG TIN TÀI KHOẢN QUẢN TRỊ VIÊN NYSaaS
+# ============================================================
+
+PLATFORM_ADMIN_USERNAME = "admin_nysaas"
+PLATFORM_ADMIN_PASSWORD = "Admin@123456"
 
 # ============================================================
 # THÔNG TIN TÀI KHOẢN SaaS VÀ CỬA HÀNG MẪU
@@ -43,6 +50,33 @@ SAAS_PASSWORD = "SaaS@123456"
 STORE_NAME = "NYCosmetics"
 STORE_SLUG = "nycosmetics"
 
+# ============================================================
+# TẠO QUẢN TRỊ VIÊN NỀN TẢNG NYSaaS
+# ============================================================
+
+def create_platform_admin():
+
+    admin = AdminNYSaaS.query.filter_by(
+        username=PLATFORM_ADMIN_USERNAME
+    ).first()
+
+    if admin:
+        print("Tài khoản quản trị viên NYSaaS đã tồn tại!")
+        return admin
+
+    admin = AdminNYSaaS(
+        username=PLATFORM_ADMIN_USERNAME,
+        password=generate_password_hash(PLATFORM_ADMIN_PASSWORD),
+        ho_ten="Quản trị viên nền tảng NYSaaS",
+        email="admin@nysaas.test",
+        trang_thai="ACTIVE"
+    )
+
+    db.session.add(admin)
+    db.session.flush()
+
+    print("Đã tạo tài khoản quản trị viên NYSaaS")
+    return admin
 
 # ============================================================
 # TẠO TÀI KHOẢN SaaS
@@ -425,25 +459,29 @@ if __name__ == "__main__":
             # db.create_all()
             # check_database_tables()
 
-            # Tạo tài khoản SaaS và cửa hàng
-            account = create_saas_account()
-            store = create_store(account)
+            # Tạo tài khoản quản trị viên nền tảng NYSaaS
+            create_platform_admin()
 
-            # Tạo tài khoản người dùng thuộc cửa hàng
-            create_admin(store.id)
-            create_nhan_vien(store.id)
-            create_khach_hang(store.id)
-
-            # Import dữ liệu cửa hàng
-            import_categories(store.id)
-            import_brands(store.id)
-            import_products(store.id)
+            # # Tạo tài khoản SaaS và cửa hàng
+            # account = create_saas_account()
+            # store = create_store(account)
+            #
+            # # Tạo tài khoản người dùng thuộc cửa hàng
+            # create_admin(store.id)
+            # create_nhan_vien(store.id)
+            # create_khach_hang(store.id)
+            #
+            # # Import dữ liệu cửa hàng
+            # import_categories(store.id)
+            # import_brands(store.id)
+            # import_products(store.id)
 
             db.session.commit()
 
             print("\nIMPORT DỮ LIỆU HOÀN TẤT!")
 
             print("\nTÀI KHOẢN ĐĂNG NHẬP MẪU:")
+            print("Platform Admin : admin_nysaas / Admin@123456")
             print("SaaS       : nycosmetics_owner / SaaS@123456")
             print("Admin      : admin / Admin@123")
             print("Nhân viên  : nhanvien01 / NhanVien@123")

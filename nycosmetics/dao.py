@@ -436,10 +436,17 @@ def get_user_by_id(user_id, cua_hang_id=None):
     except (ValueError, TypeError):
         return None
 
-
 def get_user_by_userid(user_id, cua_hang_id=None):
-    return get_user_by_id(user_id, cua_hang_id)
+    # Không truy cập current_user tại đây vì Flask-Login
+    # đang gọi chính hàm này để tải current_user.
+    if cua_hang_id is None:
+        cua_hang_id = getattr(g, 'cua_hang_id', None)
 
+    # Không có tenant thì không tải tài khoản User cửa hàng.
+    if cua_hang_id is None:
+        return None
+
+    return get_user_by_id(user_id, cua_hang_id)
 
 def check_username_exists(username, cua_hang_id=None):
     return _tenant_query(User, cua_hang_id).filter_by(username=_clean(username)).first() is not None

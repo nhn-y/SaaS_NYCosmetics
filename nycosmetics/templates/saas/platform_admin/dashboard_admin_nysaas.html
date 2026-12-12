@@ -1,0 +1,289 @@
+{% extends 'saas/base.html' %}
+
+{% block title %}Tổng quan nền tảng | NYSaaS{% endblock %}
+
+{% block extra_css %}
+<link rel="stylesheet"
+      href="{{ url_for('static', filename='css/admin.css') }}">
+{% endblock %}
+
+{% block content %}
+
+<div class="app-container">
+
+    <!-- SIDEBAR -->
+    <aside class="sidebar">
+
+        <a href="{{ url_for('platform_admin.dashboard') }}"
+           class="btn btn-primary-active">
+            📊 Tổng quan nền tảng
+        </a>
+
+        <a href="{{ url_for('platform_admin.accounts') }}"
+           class="btn btn-primary">
+            👥 Quản lý tài khoản SaaS
+        </a>
+
+        <a href="{{ url_for('platform_admin.stores') }}"
+           class="btn btn-primary">
+            🏪 Quản lý cửa hàng
+        </a>
+
+        <a href="{{ url_for('platform_admin.plans') }}"
+           class="btn btn-primary">
+            💎 Quản lý gói dịch vụ
+        </a>
+
+        <a href="{{ url_for('platform_admin.subscriptions') }}"
+           class="btn btn-primary">
+            📋 Quản lý đăng ký dịch vụ
+        </a>
+
+        <a href="{{ url_for('platform_admin.payments') }}"
+           class="btn btn-primary">
+            💳 Quản lý thanh toán
+        </a>
+
+        <a href="{{ url_for('platform_admin.logout') }}"
+           class="btn btn-primary">
+            🚪 Đăng xuất
+        </a>
+
+    </aside>
+
+
+    <!-- MAIN CONTENT -->
+    <main class="main-content">
+
+        <!-- TIÊU ĐỀ -->
+        <div class="title">
+            <h2>Tổng quan nền tảng NYSaaS</h2>
+        </div>
+
+        <p class="report-period">
+            Theo dõi và quản lý tình hình hoạt động của toàn bộ nền tảng.
+        </p>
+
+
+        <!-- THỐNG KÊ TỔNG QUAN -->
+        <h3 class="report-section-title">
+            📊 Thống kê tổng quan
+        </h3>
+
+        <div class="dashboard-cards">
+
+            <div class="dashboard-card">
+                <div class="card-title">Tổng tài khoản SaaS</div>
+                <div class="card-value">{{ total_accounts }}</div>
+            </div>
+
+            <div class="dashboard-card">
+                <div class="card-title">Tổng cửa hàng</div>
+                <div class="card-value">{{ total_stores }}</div>
+            </div>
+
+            <div class="dashboard-card">
+                <div class="card-title">Cửa hàng đang hoạt động</div>
+                <div class="card-value success-text">
+                    {{ active_stores }}
+                </div>
+            </div>
+
+            <div class="dashboard-card">
+                <div class="card-title">Cửa hàng đang tạm ngưng</div>
+                <div class="card-value danger-text">
+                    {{ suspended_stores }}
+                </div>
+            </div>
+
+            <div class="dashboard-card">
+                <div class="card-title">Sắp hết hạn (7 ngày)</div>
+                <div class="card-value warning-text">
+                    {{ expiring }}
+                </div>
+            </div>
+
+            <div class="dashboard-card">
+                <div class="card-title">Gói dịch vụ đã hết hạn</div>
+                <div class="card-value danger-text">
+                    {{ expired }}
+                </div>
+            </div>
+
+        </div>
+
+
+        <!-- CỬA HÀNG MỚI TẠO -->
+        <h3 class="report-section-title">
+            🏪 Cửa hàng mới tạo
+        </h3>
+
+        <div class="dashboard-table-card">
+
+            <div class="dashboard-table-header">
+                <h4>Danh sách cửa hàng đăng ký gần đây</h4>
+
+                <a href="{{ url_for('platform_admin.stores') }}"
+                   class="btn-action">
+                    Quản lý cửa hàng
+                </a>
+            </div>
+
+            <div class="table-responsive">
+                <table class="table">
+
+                    <thead>
+                        <tr>
+                            <th>STT</th>
+                            <th>Tên cửa hàng</th>
+                            <th>Chủ tài khoản</th>
+                            <th>Đường dẫn</th>
+                            <th>Trạng thái</th>
+                            <th>Ngày tạo</th>
+                        </tr>
+                    </thead>
+
+                    <tbody>
+                        {% for s in recent_stores %}
+                        <tr>
+                            <td>{{ loop.index }}</td>
+
+                            <td>{{ s.ten_cua_hang }}</td>
+
+                            <td>{{ s.tai_khoan_saas.ho_ten }}</td>
+
+                            <td>{{ s.slug }}</td>
+
+                            <td>
+                                {% if s.trang_thai == 'ACTIVE' %}
+                                    <span class="success-text">
+                                        Đang hoạt động
+                                    </span>
+                                {% elif s.trang_thai == 'SUSPENDED' %}
+                                    <span class="danger-text">
+                                        Tạm ngưng
+                                    </span>
+                                {% else %}
+                                    {{ s.trang_thai }}
+                                {% endif %}
+                            </td>
+
+                            <td>
+                                {{ s.created_at.strftime('%d/%m/%Y')
+                                   if s.created_at else '—' }}
+                            </td>
+                        </tr>
+
+                        {% else %}
+                        <tr>
+                            <td colspan="6" class="text-center">
+                                Chưa có cửa hàng nào được tạo.
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+
+                </table>
+            </div>
+
+        </div>
+
+
+        <!-- THANH TOÁN GẦN ĐÂY -->
+        <h3 class="report-section-title">
+            💳 Thanh toán gần đây
+        </h3>
+
+        <div class="dashboard-table-card">
+
+            <div class="dashboard-table-header">
+                <h4>Danh sách giao dịch gần đây</h4>
+
+                <a href="{{ url_for('platform_admin.payments') }}"
+                   class="btn-action">
+                    Quản lý thanh toán
+                </a>
+            </div>
+
+            <div class="table-responsive">
+                <table class="table">
+
+                    <thead>
+                        <tr>
+                            <th>STT</th>
+                            <th>Mã giao dịch</th>
+                            <th>Cửa hàng</th>
+                            <th>Số tiền</th>
+                            <th>Trạng thái</th>
+                            <th>Ngày giao dịch</th>
+                        </tr>
+                    </thead>
+
+                    <tbody>
+                        {% for p in recent_payments %}
+                        <tr>
+                            <td>{{ loop.index }}</td>
+
+                            <td>{{ p.ma_giao_dich }}</td>
+
+                            <td>
+                                {{ p.dang_ky_dich_vu.cua_hang.ten_cua_hang }}
+                            </td>
+
+                            <td>
+                                <strong>
+                                    {{ "{:,.0f}".format(p.so_tien or 0) }}
+                                    {{ p.don_vi_tien_te }}
+                                </strong>
+                            </td>
+
+                            <td>
+                                {% if p.trang_thai == 'SUCCESS' %}
+                                    <span class="success-text">
+                                        Thành công
+                                    </span>
+                                {% elif p.trang_thai == 'PENDING' %}
+                                    <span class="warning-text">
+                                        Đang xử lý
+                                    </span>
+                                {% elif p.trang_thai == 'FAILED' %}
+                                    <span class="danger-text">
+                                        Thất bại
+                                    </span>
+                                {% else %}
+                                    {{ p.trang_thai }}
+                                {% endif %}
+                            </td>
+
+                            <td>
+                                {{ p.created_at.strftime('%d/%m/%Y %H:%M')
+                                   if p.created_at else '—' }}
+                            </td>
+                        </tr>
+
+                        {% else %}
+                        <tr>
+                            <td colspan="6" class="text-center">
+                                Chưa có giao dịch thanh toán.
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+
+                </table>
+            </div>
+
+        </div>
+
+
+        <!-- FOOTER -->
+        <div class="report-period"
+             style="text-align: center; margin-top: 25px;">
+            © NYSaaS - Nền tảng quản lý cửa hàng mỹ phẩm
+        </div>
+
+    </main>
+
+</div>
+
+{% endblock %}

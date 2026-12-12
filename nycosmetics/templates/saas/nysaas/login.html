@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+
+    <title>Đăng nhập - NYSaaS</title>
+
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.0.2/dist/css/bootstrap.min.css"
+          rel="stylesheet">
+
+    <link rel="stylesheet"
+          href="{{ url_for('static', filename='css/login.css') }}">
+
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+</head>
+
+<body>
+
+<div class="main-container">
+    <div class="login-card">
+
+        <div class="card-header text-center border-0 mb-3">
+            <h2>NYSaaS</h2>
+            <p class="text-muted">Đăng nhập hệ thống</p>
+        </div>
+
+        {% if error %}
+        <div class="alert alert-danger text-center">
+            {{ error }}
+        </div>
+        {% endif %}
+
+        <form method="POST"
+              action="{{ url_for('public.login') }}">
+
+            <!-- Chọn loại tài khoản -->
+            <div class="mb-3">
+                <label class="form-label">Loại tài khoản</label>
+
+                <select name="account_type"
+                        class="form-select custom-input-style"
+                        required>
+
+                    <option value="SAAS"
+                        {% if account_type == 'SAAS' %}selected{% endif %}>
+                        Người dùng SaaS
+                    </option>
+
+                    <option value="PLATFORM_ADMIN"
+                        {% if account_type == 'PLATFORM_ADMIN' %}selected{% endif %}>
+                        Quản trị viên NYSaaS
+                    </option>
+
+                </select>
+            </div>
+
+            <!-- Tên đăng nhập -->
+            <div class="mb-3">
+                <div class="input-group">
+                    <span class="input-group-text custom-input-group-text">
+                        &#128100;
+                    </span>
+
+                    <input type="text"
+                           name="username"
+                           class="form-control custom-input-style"
+                           placeholder="Tên đăng nhập..."
+                           required>
+                </div>
+            </div>
+
+            <!-- Mật khẩu -->
+            <div class="mb-3">
+                <div class="input-group">
+                    <span class="input-group-text custom-input-group-text">
+                        &#128274;
+                    </span>
+
+                    <input type="password"
+                           name="password"
+                           class="form-control custom-input-style"
+                           placeholder="Mật khẩu..."
+                           required>
+                </div>
+            </div>
+
+            <!-- Nút đăng nhập -->
+            <div class="d-grid mb-3">
+                <button type="submit" class="btn btn-custom">
+                    Đăng nhập
+                </button>
+            </div>
+
+        </form>
+
+        <div class="text-center mt-3">
+            <a href="{{ url_for('public.home') }}"
+               class="text-decoration-none">
+                ← Quay lại trang chủ NYSaaS
+            </a>
+        </div>
+
+    </div>
+</div>
+
+</body>
+</html>
