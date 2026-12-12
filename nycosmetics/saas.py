@@ -10,17 +10,18 @@ from flask import Blueprint, render_template, request, redirect, url_for, flash,
 from sqlalchemy import or_, text
 from werkzeug.security import check_password_hash
 
-from nycosmetics import db
+from nycosmetics import db, dao
 from nycosmetics.models import (
     AdminNYSaaS, TaiKhoanSaaS, CuaHang, GoiDichVu,
     DangKyDichVu, ThanhToan
 )
 
+# Khu vực 1: Trang chủ, đăng nhập, đăng ký và chọn gói dịch vụ
 # Trang chủ và đăng nhập chung
 public_bp = Blueprint(
     "public",
     __name__,
-    template_folder="templates"
+    template_folder="../templates"
 )
 
 # Khu vực 2: SaaS Dashboard (các route SaaS sẽ được bổ sung trong cùng file này).
@@ -80,66 +81,136 @@ def _parse_int(value):
     return int(value)
 
 # TRANG CHỦ NYSAAS
+# @public_bp.route("/")
+# def home():
+#     return render_template(
+#         "saas/nysaas/trang_chu_nysaas.html"
+#     )
+#
+# @public_bp.route("/login", methods=["GET", "POST"])
+# def login():
+#     error = None
+#
+#     account_type = request.values.get(
+#         "account_type", "SAAS"
+#     )
+#
+#     if account_type not in ("SAAS", "PLATFORM_ADMIN"):
+#         account_type = "SAAS"
+#
+#     if request.method == "POST":
+#         username = (request.form.get("username") or "").strip()
+#         password = request.form.get("password") or ""
+#
+#         if account_type == "SAAS":
+#             account = TaiKhoanSaaS.query.filter_by(
+#                 username=username
+#             ).first()
+#
+#             if (
+#                 account
+#                 and account.trang_thai == "ACTIVE"
+#                 and check_password_hash(account.password, password)
+#             ):
+#                 # Chỉ lưu phiên của tài khoản SaaS
+#                 session.pop("saas_account_id", None)
+#                 session.pop("saas_account_name", None)
+#
+#                 session["saas_account_id"] = account.id
+#                 session["saas_account_name"] = account.ho_ten
+#
+#                 return redirect(url_for("nysaas.dashboard"))
+#
+#         else:
+#             account = AdminNYSaaS.query.filter_by(
+#                 username=username
+#             ).first()
+#
+#             if (
+#                 account
+#                 and account.trang_thai == "ACTIVE"
+#                 and check_password_hash(account.password, password)
+#             ):
+#                 # Chỉ lưu phiên của Platform Admin
+#                 session.pop("platform_admin_id", None)
+#                 session.pop("platform_admin_name", None)
+#
+#                 session["platform_admin_id"] = account.id
+#                 session["platform_admin_name"] = account.ho_ten
+#
+#                 return redirect(
+#                     url_for("platform_admin.dashboard_admin_nysaas")
+#                 )
+#
+#         error = "Tên đăng nhập hoặc mật khẩu không đúng, hoặc tài khoản đã bị khóa."
+#
+#     return render_template(
+#         "saas/nysaas/login.html",
+#         error=error,
+#         account_type=account_type
+#     )
+# TRANG CHỦ NYSAAS
 @public_bp.route("/")
 def home():
+    goi_dich_vus = dao.load_service_plans(active_only=True)
+    pending_goi_id = session.pop("pending_goi_id", None)
     return render_template(
-        "saas/nysaas/trang_chu_nysaas.html"
+        "saas/nysaas/trang_chu_nysaas.html",
+        goi_dich_vus=goi_dich_vus,
+        pending_goi_id=pending_goi_id
     )
+
 
 @public_bp.route("/login", methods=["GET", "POST"])
 def login():
     error = None
 
-    account_type = request.values.get(
-        "account_type", "SAAS"
-    )
-
+    account_type = request.values.get("account_type", "SAAS")
     if account_type not in ("SAAS", "PLATFORM_ADMIN"):
         account_type = "SAAS"
+
+    goi_id = request.args.get("goi_id", type=int)
+    if goi_id:
+        session["pending_goi_id"] = goi_id
 
     if request.method == "POST":
         username = (request.form.get("username") or "").strip()
         password = request.form.get("password") or ""
 
         if account_type == "SAAS":
-            account = TaiKhoanSaaS.query.filter_by(
-                username=username
-            ).first()
+            account = TaiKhoanSaaS.query.filter_by(username=username).first()
 
             if (
                 account
                 and account.trang_thai == "ACTIVE"
                 and check_password_hash(account.password, password)
             ):
-                # Chỉ lưu phiên của tài khoản SaaS
                 session.pop("saas_account_id", None)
                 session.pop("saas_account_name", None)
 
                 session["saas_account_id"] = account.id
                 session["saas_account_name"] = account.ho_ten
 
+                if session.get("pending_goi_id"):
+                    return redirect(url_for("public.home"))
+
                 return redirect(url_for("nysaas.dashboard"))
 
         else:
-            account = AdminNYSaaS.query.filter_by(
-                username=username
-            ).first()
+            account = AdminNYSaaS.query.filter_by(username=username).first()
 
             if (
                 account
                 and account.trang_thai == "ACTIVE"
                 and check_password_hash(account.password, password)
             ):
-                # Chỉ lưu phiên của Platform Admin
                 session.pop("platform_admin_id", None)
                 session.pop("platform_admin_name", None)
 
                 session["platform_admin_id"] = account.id
                 session["platform_admin_name"] = account.ho_ten
 
-                return redirect(
-                    url_for("platform_admin.dashboard_admin_nysaas")
-                )
+                return redirect(url_for("platform_admin.dashboard"))
 
         error = "Tên đăng nhập hoặc mật khẩu không đúng, hoặc tài khoản đã bị khóa."
 
@@ -148,6 +219,63 @@ def login():
         error=error,
         account_type=account_type
     )
+
+
+@public_bp.route("/register", methods=["GET", "POST"])
+def register():
+    error = None
+    if request.method == "POST":
+        ho_ten = (request.form.get("ho_ten") or "").strip()
+        username = (request.form.get("username") or "").strip()
+        email = (request.form.get("email") or "").strip().lower()
+        so_dien_thoai = (request.form.get("so_dien_thoai") or "").strip()
+        password = request.form.get("password") or ""
+        confirm = request.form.get("confirm") or ""
+
+        if not ho_ten or not username or not email or not password:
+            error = "Vui lòng nhập đầy đủ thông tin bắt buộc!"
+        elif password != confirm:
+            error = "Mật khẩu xác nhận không khớp!"
+        else:
+            acc = dao.create_saas_account(
+                username=username,
+                password=password,
+                ho_ten=ho_ten,
+                email=email,
+                so_dien_thoai=so_dien_thoai,
+                trang_thai="ACTIVE"
+            )
+            if not acc:
+                error = "Tên đăng nhập hoặc Email đã tồn tại trong hệ thống!"
+            else:
+                flash("Đăng ký tài khoản NYSaaS thành công! Vui lòng đăng nhập.", "success")
+                return redirect(url_for("public.login", account_type="SAAS"))
+
+    return render_template("saas/nysaas/register.html", error=error)
+
+
+@public_bp.route("/logout")
+def logout():
+    session.pop("saas_account_id", None)
+    session.pop("saas_account_name", None)
+    session.pop("pending_goi_id", None)
+    return redirect(url_for("public.home"))
+
+
+@public_bp.route("/dang-ky-goi/<int:goi_id>", methods=["POST"])
+def dang_ky_goi(goi_id):
+    saas_id = session.get("saas_account_id")
+    if not saas_id:
+        session["pending_goi_id"] = goi_id
+        return redirect(url_for("public.login", account_type="SAAS", goi_id=goi_id))
+
+    goi = dao.get_service_plan(goi_id, active_only=True)
+    if not goi:
+        abort(404)
+
+    session["selected_plan_id"] = goi.id
+    flash(f"Bạn đã xác nhận chọn gói '{goi.ten_goi}'. Hãy thiết lập thông tin cửa hàng để kích hoạt!", "success")
+    return redirect(url_for("nysaas.dashboard"))
 
 @platform_admin_bp.route("/logout", methods=["POST"])
 @platform_required

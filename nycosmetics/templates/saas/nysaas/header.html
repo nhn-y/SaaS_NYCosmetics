@@ -1,0 +1,35 @@
+<header class="saas-header">
+    <div class="saas-header-container">
+        <a href="{{ url_for('public.home') }}" class="saas-logo">
+            <span class="saas-logo-icon">NY</span>
+            <span class="saas-logo-text">NYSaaS</span>
+        </a>
+
+        <div class="saas-header-right">
+            {% if session.get('saas_account_id') %}
+                <a href="{{ url_for('nysaas.dashboard') }}" class="text-decoration-none fw-semibold text-dark small">
+                    Cửa hàng của tôi
+                </a>
+                <div class="saas-account-info">
+                    <div class="saas-account-avatar fw-bold">
+                        {{ (session.get('saas_account_name') or 'U')[0] | upper }}
+                    </div>
+                    <div class="saas-account-detail">
+                        <span class="saas-account-name">{{ session.get('saas_account_name') }}</span>
+                        <span class="saas-account-role">Tài khoản SaaS</span>
+                    </div>
+                </div>
+                <a href="{{ url_for('public.logout') }}" class="saas-logout">
+                    <span>Đăng xuất</span>
+                </a>
+            {% else %}
+                <a href="{{ url_for('public.register') }}" class="text-decoration-none fw-semibold text-dark small">
+                    Đăng ký
+                </a>
+                <a href="{{ url_for('public.login', account_type='SAAS') }}" class="saas-login">
+                    Đăng nhập
+                </a>
+            {% endif %}
+        </div>
+    </div>
+</header>
