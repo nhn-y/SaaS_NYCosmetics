@@ -1,0 +1,96 @@
+{% extends 'layout/base.html' %}
+
+{% block content %}
+<div class="container-fluid">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <div>
+            <h2>Thêm thương hiệu</h2>
+            <p class="text-muted mb-0">Tạo thương hiệu mới cho cửa hàng</p>
+        </div>
+
+        <a href="{{ url_for('brand_management') }}"
+           class="btn btn-secondary">
+            <i class="fas fa-arrow-left"></i> Quay lại
+        </a>
+    </div>
+
+    <div class="card shadow-sm">
+        <div class="card-header">
+            <h5 class="mb-0">Thông tin thương hiệu</h5>
+        </div>
+
+        <div class="card-body">
+            <form method="POST"
+                  action="{{ url_for('add_brand') }}"
+                  enctype="multipart/form-data">
+
+                <div class="mb-3">
+                    <label for="tenThuongHieu" class="form-label">
+                        Tên thương hiệu <span class="text-danger">*</span>
+                    </label>
+
+                    <input type="text"
+                           class="form-control"
+                           id="tenThuongHieu"
+                           name="tenThuongHieu"
+                           placeholder="Nhập tên thương hiệu"
+                           maxlength="100"
+                           required>
+                </div>
+
+                <div class="mb-3">
+                    <label for="quocGia" class="form-label">
+                        Quốc gia
+                    </label>
+
+                    <input type="text"
+                           class="form-control"
+                           id="quocGia"
+                           name="quocGia"
+                           placeholder="Ví dụ: Hàn Quốc, Nhật Bản, Mỹ..."
+                           maxlength="100">
+                </div>
+
+                <div class="mb-3">
+                    <label for="logo_file" class="form-label">
+                        Logo thương hiệu
+                    </label>
+
+                    <input type="file"
+                           class="form-control"
+                           id="logo_file"
+                           name="logo_file"
+                           accept="image/png,image/jpeg,image/jpg,image/webp">
+
+                    <small class="text-muted">
+                        Chọn ảnh logo
+                    </small>
+                </div>
+
+                <div class="mb-3">
+                    <label for="moTa" class="form-label">
+                        Mô tả
+                    </label>
+
+                    <textarea class="form-control"
+                              id="moTa"
+                              name="moTa"
+                              rows="4"
+                              placeholder="Nhập mô tả thương hiệu"></textarea>
+                </div>
+
+                <div class="d-flex justify-content-end gap-2">
+                    <a href="{{ url_for('brand_management') }}"
+                       class="btn btn-light">
+                        Hủy
+                    </a>
+
+                    <button type="submit" class="btn btn-primary">
+                        <i class="fas fa-save"></i> Lưu thương hiệu
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+{% endblock %}

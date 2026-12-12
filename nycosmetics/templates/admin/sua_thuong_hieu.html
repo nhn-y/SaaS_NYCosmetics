@@ -1,0 +1,174 @@
+{% extends 'layout/base.html' %}
+
+{% block content %}
+<div class="container-fluid">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <div>
+            <h2>Chỉnh sửa thương hiệu</h2>
+            <p class="text-muted mb-0">Cập nhật thông tin thương hiệu</p>
+        </div>
+
+        <a href="{{ url_for('brand_management') }}"
+           class="btn btn-secondary">
+            <i class="fas fa-arrow-left"></i> Quay lại
+        </a>
+    </div>
+
+    <div class="card shadow-sm">
+        <div class="card-header">
+            <h5 class="mb-0">Thông tin thương hiệu</h5>
+        </div>
+
+        <div class="card-body">
+            <form method="POST"
+                  action="{{ url_for('edit_brand', brand_id=brand.id) }}"
+                  enctype="multipart/form-data">
+
+                <div class="mb-3">
+                    <label class="form-label">Mã thương hiệu</label>
+
+                    <input type="text"
+                           class="form-control"
+                           value="{{ brand.maThuongHieu }}"
+                           readonly>
+                </div>
+
+                <div class="mb-3">
+                    <label for="tenThuongHieu" class="form-label">
+                        Tên thương hiệu <span class="text-danger">*</span>
+                    </label>
+
+                    <input type="text"
+                           class="form-control"
+                           id="tenThuongHieu"
+                           name="tenThuongHieu"
+                           value="{{ brand.tenThuongHieu }}"
+                           maxlength="100"
+                           required>
+                </div>
+
+                <div class="mb-3">
+                    <label for="quocGia" class="form-label">
+                        Quốc gia
+                    </label>
+
+                    <input type="text"
+                           class="form-control"
+                           id="quocGia"
+                           name="quocGia"
+                           value="{{ brand.quocGia or '' }}"
+                           maxlength="100">
+                </div>
+
+                <!-- LOGO HIỆN TẠI -->
+
+                <div class="mb-3">
+
+                    <label>
+                        Logo hiện tại
+                    </label>
+
+                    <div>
+
+                        {% if brand.logo %}
+
+                            {% if brand.logo.startswith('http://')
+                                  or brand.logo.startswith('https://') %}
+
+                                <!-- Cloudinary -->
+                                <img
+                                    src="{{ brand.logo }}"
+                                    alt="{{ brand.tenThuongHieu }}"
+                                    class="product-image"
+                                    style="
+                                        width: 150px;
+                                        height: 150px;
+                                        object-fit: contain;
+                                        border: 1px solid #ddd;
+                                        border-radius: 8px;
+                                        padding: 5px;
+                                    "
+                                >
+
+                            {% else %}
+
+                                <!-- Local: static/pictures/brands -->
+                                <img
+                                    src="{{ url_for(
+                                        'static',
+                                        filename='pictures/brands/' ~ brand.logo
+                                    ) }}"
+                                    alt="{{ brand.tenThuongHieu }}"
+                                    class="product-image"
+                                    style="
+                                        width: 150px;
+                                        height: 150px;
+                                        object-fit: contain;
+                                        border: 1px solid #ddd;
+                                        border-radius: 8px;
+                                        padding: 5px;
+                                    "
+                                >
+
+                            {% endif %}
+
+                        {% else %}
+
+                            <p class="text-muted">
+                                Chưa có logo
+                            </p>
+
+                        {% endif %}
+
+                    </div>
+
+                </div>
+
+
+                <!-- UPLOAD LOGO MỚI -->
+
+                <div class="mb-3">
+
+                    <label>
+                        Thay đổi logo
+                    </label>
+
+                    <input
+                        type="file"
+                        name="logo_file"
+                        class="form-control"
+                        accept=".jpg,.jpeg,.png,.webp"
+                    >
+
+                    <small class="text-muted">
+                        Nếu không chọn ảnh mới thì giữ nguyên logo hiện tại.
+                    </small>
+
+                </div>
+
+                <div class="mb-3">
+                    <label for="moTa" class="form-label">
+                        Mô tả
+                    </label>
+
+                    <textarea class="form-control"
+                              id="moTa"
+                              name="moTa"
+                              rows="4">{{ brand.moTa or '' }}</textarea>
+                </div>
+
+                <div class="d-flex justify-content-end gap-2">
+                    <a href="{{ url_for('brand_management') }}"
+                       class="btn btn-light">
+                        Hủy
+                    </a>
+
+                    <button type="submit" class="btn btn-primary">
+                        <i class="fas fa-save"></i> Cập nhật
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+{% endblock %}

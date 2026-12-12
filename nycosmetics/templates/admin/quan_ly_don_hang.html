@@ -7,12 +7,14 @@
 
 <div class="app-container">
     <aside class="sidebar">
-        <a href="{{ url_for('create_staff_order') }}" class="btn btn-primary">
+        <a href="{{ url_for('create_staff_order') }}"
+           class="btn btn-primary">
             🛒 Tạo Đơn Hàng
         </a>
 
         <a
-            href="{{ url_for('order_management') }}" class="btn btn-primary-active order-menu"
+            href="{{ url_for('order_management') }}"
+            class="btn btn-primary-active order-menu"
         >
             <span>Quản Lý Đơn Hàng</span>
 
@@ -24,7 +26,8 @@
             </span>
         </a>
 
-        <a href="{{ url_for('product_management') }}" class="btn btn-primary order-menu">
+        <a href="{{ url_for('product_management') }}"
+           class="btn btn-primary order-menu">
             <span>Quản Lý Sản Phẩm</span>
 
             <span id="low-stock-badge"
@@ -37,13 +40,29 @@
         </a>
 
         <a
-            href="{{ url_for('account_management') }}" class="btn btn-primary"
+            href="{{ url_for('category_management') }}"
+            class="btn btn-primary"
+        >
+            Quản Lý Danh Mục
+        </a>
+
+        <a
+            href="{{ url_for('brand_management') }}"
+            class="btn btn-primary"
+        >
+            Quản Lý Thương Hiệu
+        </a>
+
+        <a
+            href="{{ url_for('account_management') }}"
+            class="btn btn-primary"
         >
             Quản Lý Tài Khoản
         </a>
 
         <a
-            href="{{ url_for('admin') }}" class="btn btn-primary"
+            href="{{ url_for('admin') }}"
+            class="btn btn-primary"
         >
             Thống Kê - Báo Cáo
         </a>

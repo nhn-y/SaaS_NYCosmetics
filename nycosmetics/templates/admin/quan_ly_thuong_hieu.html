@@ -1,0 +1,337 @@
+
+{% extends 'layout/base.html' %}
+
+{% block content %}
+
+<link rel="stylesheet"
+      href="{{ url_for('static', filename='css/admin.css') }}">
+
+<div class="app-container">
+
+    <!-- SIDEBAR -->
+    <aside class="sidebar">
+
+        <a href="{{ url_for('create_staff_order') }}"
+           class="btn btn-primary">
+            🛒 Tạo Đơn Hàng
+        </a>
+
+        <a href="{{ url_for('order_management') }}"
+           class="btn btn-primary">
+            Quản Lý Đơn Hàng
+        </a>
+
+        <a href="{{ url_for('product_management') }}"
+           class="btn btn-primary">
+            Quản Lý Sản Phẩm
+        </a>
+
+        <a href="{{ url_for('category_management') }}"
+           class="btn btn-primary">
+            Quản Lý Danh Mục
+        </a>
+
+        <a href="{{ url_for('brand_management') }}"
+           class="btn btn-primary-active">
+            Quản Lý Thương Hiệu
+        </a>
+
+        <a href="{{ url_for('account_management') }}"
+           class="btn btn-primary">
+            Quản Lý Tài Khoản
+        </a>
+
+        <a href="{{ url_for('admin') }}"
+           class="btn btn-primary">
+            Thống Kê - Báo Cáo
+        </a>
+
+    </aside>
+
+    <!-- MAIN CONTENT -->
+    <main class="main-content">
+
+        <div class="title">
+            <h2>Quản Lý Thương Hiệu</h2>
+        </div>
+
+        <!-- TÌM KIẾM -->
+        <form method="GET"
+              action="{{ url_for('brand_management') }}"
+              class="d-flex gap-2 mb-4 search-order">
+
+            <input type="text"
+                   name="kw"
+                   class="form-control"
+                   placeholder="Nhập mã hoặc tên thương hiệu..."
+                   value="{{ kw }}">
+
+            <button type="submit"
+                    class="btn btn-success">
+                🔍 Tìm kiếm
+            </button>
+
+            {% if kw %}
+            <a href="{{ url_for('brand_management') }}"
+               class="btn btn-secondary">
+                Xóa
+            </a>
+            {% endif %}
+
+        </form>
+
+        <!-- THÊM THƯƠNG HIỆU -->
+        <div class="action">
+            <a href="{{ url_for('add_brand') }}"
+               class="btn-action">
+                + Thêm thương hiệu
+            </a>
+        </div>
+
+        <!-- BẢNG THƯƠNG HIỆU -->
+        <div class="table-container">
+
+            <table class="table">
+
+                <thead>
+                    <tr>
+                        <th>STT</th>
+                        <th>Mã thương hiệu</th>
+                        <th>Logo</th>
+                        <th>Tên thương hiệu</th>
+                        <th>Quốc gia</th>
+                        <th>Mô tả</th>
+                        <th>Số sản phẩm</th>
+                        <th>Thao tác</th>
+                    </tr>
+                </thead>
+
+                <tbody>
+
+                    {% for brand in brands %}
+
+                    <tr>
+
+                        <td>{{ loop.index }}</td>
+
+                        <td>
+                            {{ brand.maThuongHieu }}
+                        </td>
+
+                        <td>
+                            {% if brand.logo %}
+
+                                {% if brand.logo.startswith('http://')
+                                      or brand.logo.startswith('https://') %}
+
+                                    <!-- Cloudinary -->
+                                    <img
+                                        src="{{ brand.logo }}"
+                                        alt="{{ brand.tenThuongHieu }}"
+                                        class="product-image"
+                                        style="
+                                            width: 70px;
+                                            height: 70px;
+                                            object-fit: contain;
+                                        "
+                                    >
+
+                                {% else %}
+
+                                    <!-- Local: static/pictures/brands/ -->
+                                    <img
+                                        src="{{ url_for(
+                                            'static',
+                                            filename='pictures/brands/' ~ brand.logo
+                                        ) }}"
+                                        alt="{{ brand.tenThuongHieu }}"
+                                        class="product-image"
+                                        style="
+                                            width: 70px;
+                                            height: 70px;
+                                            object-fit: contain;
+                                        "
+                                    >
+
+                                {% endif %}
+
+                            {% else %}
+
+                                <span>Không có logo</span>
+
+                            {% endif %}
+
+                        </td>
+
+                        <td>
+                            {{ brand.tenThuongHieu }}
+                        </td>
+
+                        <td>
+                            {{ brand.quocGia or 'Chưa cập nhật' }}
+                        </td>
+
+                        <td>
+                            {{ brand.moTa or 'Chưa có mô tả' }}
+                        </td>
+
+                        <td>
+                            {{ brand.sanPhams | length }}
+                        </td>
+
+                        <td>
+
+                            <div class="action">
+
+                                <a href="{{ url_for(
+                                    'edit_brand',
+                                    brand_id=brand.id
+                                ) }}"
+                                   class="btn-action">
+                                    Sửa
+                                </a>
+
+                                {% if brand.trangThai %}
+
+                                <form method="POST"
+                                      action="{{ url_for(
+                                          'delete_brand',
+                                          brand_id=brand.id
+                                      ) }}">
+
+                                    <button type="submit"
+                                            class="btn-action"
+                                            onclick="return confirm(
+                                                'Bạn có chắc muốn ngừng hoạt động thương hiệu này?'
+                                            );">
+                                        Xóa
+                                    </button>
+
+                                </form>
+
+                                {% endif %}
+
+                            </div>
+
+                        </td>
+
+                    </tr>
+
+                    {% else %}
+
+                    <tr>
+                        <td colspan="9"
+                            class="empty-product">
+                            Không tìm thấy thương hiệu.
+                        </td>
+                    </tr>
+
+                    {% endfor %}
+
+                </tbody>
+
+            </table>
+
+        </div>
+
+        <!-- FOOTER -->
+        <div class="footer">
+
+            <div class="count">
+                Hiển thị
+
+                {% if total_brands > 0 %}
+
+                    {{ (current_page - 1) * 8 + 1 }}
+                    -
+                    {{ [current_page * 8, total_brands] | min }}
+
+                {% else %}
+
+                    0
+
+                {% endif %}
+
+                của {{ total_brands }} thương hiệu
+            </div>
+
+            <!-- PHÂN TRANG -->
+            {% if total_pages > 1 %}
+
+            <div class="pagination">
+
+                <!-- TRANG TRƯỚC -->
+                {% if current_page > 1 %}
+
+                    <a href="{{ url_for(
+                        'brand_management',
+                        page=current_page - 1,
+                        kw=kw
+                    ) }}">
+                        ‹
+                    </a>
+
+                {% else %}
+
+                    <span class="pagination-disabled">
+                        ‹
+                    </span>
+
+                {% endif %}
+
+                <!-- DANH SÁCH TRANG -->
+                {% for page in range(1, total_pages + 1) %}
+
+                    {% if page <= 5 or page == total_pages %}
+
+                        <a
+                            href="{{ url_for(
+                                'brand_management',
+                                page=page,
+                                kw=kw
+                            ) }}"
+                            class="{% if page == current_page %}active{% endif %}"
+                        >
+                            {{ page }}
+                        </a>
+
+                    {% elif page == 6 %}
+
+                        <span class="pagination-dots">
+                            ...
+                        </span>
+
+                    {% endif %}
+
+                {% endfor %}
+
+                <!-- TRANG TIẾP -->
+                {% if current_page < total_pages %}
+
+                    <a href="{{ url_for(
+                        'brand_management',
+                        page=current_page + 1,
+                        kw=kw
+                    ) }}">
+                        ›
+                    </a>
+
+                {% else %}
+
+                    <span class="pagination-disabled">
+                        ›
+                    </span>
+
+                {% endif %}
+
+            </div>
+
+            {% endif %}
+
+        </div>
+
+    </main>
+
+</div>
+
+{% endblock %}

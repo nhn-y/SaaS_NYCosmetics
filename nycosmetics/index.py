@@ -11,7 +11,7 @@ from flask_mail import Message
 from werkzeug.security import generate_password_hash
 from nycosmetics import app, db, dao, login, mail
 from nycosmetics.dao import restore_order_stock, get_allowed_order_statuses, upload_product_image
-from nycosmetics.models import DonHang, ChiTietDonHang, UserRole, User, NhanVien, Admin, SanPham
+from nycosmetics.models import DonHang, ChiTietDonHang, UserRole, User, NhanVien, Admin, SanPham, DanhMuc, ThuongHieu
 from nycosmetics.data_mining.recommendation_service import get_recommendations
 
 otp_storage = {}
@@ -2331,6 +2331,7 @@ def register_routes(app):
             don_hang=don_hang,
             chi_tiet=chi_tiet
         )
+
 # QUẢN LÝ SẢN PHẨM
     @tenant_route("/admin/san-pham")
     @login_required
@@ -2787,6 +2788,572 @@ def register_routes(app):
         return redirect(
             url_for("product_management")
         )
+
+# QUẢN LÝ DANH MỤC
+    @tenant_route("/admin/danh-muc")
+    @login_required
+    def category_management():
+
+        # KIỂM TRA QUYỀN
+        if current_user.userRole != UserRole.ADMIN:
+            flash(
+                "Bạn không có quyền truy cập chức năng này!",
+                "danger"
+            )
+            return redirect(url_for("admin"))
+
+        store_id = g.cua_hang.id
+
+        # LẤY TỪ KHÓA TÌM KIẾM
+        kw = request.args.get("kw", "").strip()
+
+        # LẤY TRANG HIỆN TẠI
+        current_page = request.args.get(
+            "page", 1, type=int
+        )
+
+        # SỐ DANH MỤC MỖI TRANG
+        per_page = 8
+
+        # TRUY VẤN DANH MỤC THEO CỬA HÀNG
+        query = DanhMuc.query.filter_by(
+            cua_hang_id=store_id
+        )
+
+        # TÌM KIẾM THEO MÃ HOẶC TÊN DANH MỤC
+        if kw:
+            search = f"%{kw}%"
+
+            query = query.filter(
+                (DanhMuc.maDanhMuc.ilike(search)) |
+                (DanhMuc.tenDanhMuc.ilike(search))
+            )
+
+        # TỔNG SỐ DANH MỤC
+        total_categories = query.count()
+
+        # TỔNG SỐ TRANG
+        total_pages = (
+                (total_categories + per_page - 1) // per_page
+        )
+
+        # ĐẢM BẢO TRANG HỢP LỆ
+        if total_pages > 0:
+            current_page = max(
+                1, min(current_page, total_pages)
+            )
+        else:
+            current_page = 1
+
+        # LẤY DANH SÁCH DANH MỤC THEO TRANG
+        categories = query.order_by(
+            DanhMuc.id.desc()
+        ).offset(
+            (current_page - 1) * per_page
+        ).limit(
+            per_page
+        ).all()
+
+        return render_template(
+            "admin/quan_ly_danh_muc.html",
+            categories=categories,
+            kw=kw,
+            total_categories=total_categories,
+            current_page=current_page,
+            total_pages=total_pages
+        )
+
+    # THÊM DANH MỤC
+    @tenant_route("/admin/danh-muc/them", methods=["GET", "POST"])
+    @login_required
+    def add_category():
+
+        if current_user.userRole != UserRole.ADMIN:
+            flash("Bạn không có quyền thực hiện chức năng này!", "danger")
+            return redirect(url_for("category_management"))
+
+        store_id = g.cua_hang.id
+
+        if request.method == "POST":
+
+            ten_danh_muc = request.form.get(
+                "tenDanhMuc", ""
+            ).strip()
+
+            mo_ta = request.form.get("moTa", "").strip()
+
+            try:
+                if not ten_danh_muc:
+                    raise ValueError("Vui lòng nhập tên danh mục!")
+
+                # Kiểm tra tên danh mục trùng trong cùng cửa hàng
+                existed = DanhMuc.query.filter(
+                    DanhMuc.cua_hang_id == store_id,
+                    db.func.lower(DanhMuc.tenDanhMuc) == ten_danh_muc.lower()
+                ).first()
+
+                if existed:
+                    raise ValueError("Tên danh mục đã tồn tại!")
+
+                dao.create_category(
+                    tenDanhMuc=ten_danh_muc,
+                    cua_hang_id=store_id,
+                    moTa=mo_ta or None
+                )
+
+                flash("Thêm danh mục thành công!", "success")
+                return redirect(url_for("category_management"))
+
+            except ValueError as e:
+                db.session.rollback()
+                flash(str(e), "danger")
+
+            except Exception as e:
+                db.session.rollback()
+                print("Lỗi thêm danh mục:", e)
+                flash("Không thể thêm danh mục!", "danger")
+
+        return render_template("admin/them_danh_muc.html")
+
+    # SỬA DANH MỤC
+    @tenant_route(
+        "/admin/danh-muc/sua/<int:category_id>",
+        methods=["GET", "POST"]
+    )
+    @login_required
+    def edit_category(category_id):
+
+        if current_user.userRole != UserRole.ADMIN:
+            flash("Bạn không có quyền thực hiện chức năng này!", "danger")
+            return redirect(url_for("category_management"))
+
+        store_id = g.cua_hang.id
+
+        category = DanhMuc.query.filter_by(
+            id=category_id,
+            cua_hang_id=store_id
+        ).first()
+
+        if not category:
+            flash("Không tìm thấy danh mục!", "danger")
+            return redirect(url_for("category_management"))
+
+        if request.method == "POST":
+
+            ten_danh_muc = request.form.get(
+                "tenDanhMuc", ""
+            ).strip()
+
+            mo_ta = request.form.get("moTa", "").strip()
+
+            try:
+                if not ten_danh_muc:
+                    raise ValueError("Vui lòng nhập tên danh mục!")
+
+                # Kiểm tra trùng tên, loại trừ danh mục hiện tại
+                existed = DanhMuc.query.filter(
+                    DanhMuc.cua_hang_id == store_id,
+                    DanhMuc.id != category_id,
+                    db.func.lower(DanhMuc.tenDanhMuc) == ten_danh_muc.lower()
+                ).first()
+
+                if existed:
+                    raise ValueError("Tên danh mục đã được sử dụng!")
+
+                category.tenDanhMuc = ten_danh_muc
+                category.moTa = mo_ta or None
+
+                db.session.commit()
+
+                flash("Cập nhật danh mục thành công!", "success")
+                return redirect(url_for("category_management"))
+
+            except ValueError as e:
+                db.session.rollback()
+                flash(str(e), "danger")
+
+            except Exception as e:
+                db.session.rollback()
+                print("Lỗi sửa danh mục:", e)
+                flash("Không thể cập nhật danh mục!", "danger")
+
+        return render_template(
+            "admin/sua_danh_muc.html",
+            category=category
+        )
+
+    # ẨN DANH MỤC
+    @tenant_route(
+        "/admin/danh-muc/xoa/<int:category_id>",
+        methods=["POST"]
+    )
+    @login_required
+    def delete_category(category_id):
+
+        if current_user.userRole != UserRole.ADMIN:
+            flash("Bạn không có quyền thực hiện chức năng này!", "danger")
+            return redirect(url_for("category_management"))
+
+        category = DanhMuc.query.filter_by(
+            id=category_id,
+            cua_hang_id=g.cua_hang.id
+        ).first()
+
+        if not category:
+            flash("Không tìm thấy danh mục!", "danger")
+            return redirect(url_for("category_management"))
+
+        try:
+            category.trangThai = False
+
+            db.session.commit()
+
+            flash("Đã ẩn danh mục thành công!", "success")
+
+        except Exception as e:
+            db.session.rollback()
+            print("Lỗi ẩn danh mục:", e)
+            flash("Không thể ẩn danh mục!", "danger")
+
+        return redirect(url_for("category_management"))
+
+# QUẢN LÝ THƯƠNG HIỆU
+    @tenant_route("/admin/thuong-hieu")
+    @login_required
+    def brand_management():
+
+        # KIỂM TRA QUYỀN
+        if current_user.userRole != UserRole.ADMIN:
+            flash(
+                "Bạn không có quyền truy cập chức năng này!",
+                "danger"
+            )
+            return redirect(url_for("admin"))
+
+        store_id = g.cua_hang.id
+
+        # LẤY TỪ KHÓA TÌM KIẾM
+        kw = request.args.get("kw", "").strip()
+
+        # LẤY TRANG HIỆN TẠI
+        current_page = request.args.get(
+            "page", 1, type=int
+        )
+
+        # SỐ THƯƠNG HIỆU MỖI TRANG
+        per_page = 8
+
+        # TRUY VẤN THƯƠNG HIỆU THEO CỬA HÀNG
+        query = ThuongHieu.query.filter_by(
+            cua_hang_id=store_id
+        )
+
+        # TÌM KIẾM THEO MÃ, TÊN
+        if kw:
+            search = f"%{kw}%"
+
+            query = query.filter(
+                (ThuongHieu.maThuongHieu.ilike(search)) |
+                (ThuongHieu.tenThuongHieu.ilike(search))
+            )
+
+        # TỔNG SỐ THƯƠNG HIỆU
+        total_brands = query.count()
+
+        # TỔNG SỐ TRANG
+        total_pages = (
+                (total_brands + per_page - 1) // per_page
+        )
+
+        # ĐẢM BẢO TRANG HỢP LỆ
+        if total_pages > 0:
+            current_page = max(
+                1, min(current_page, total_pages)
+            )
+        else:
+            current_page = 1
+
+        # LẤY DANH SÁCH THƯƠNG HIỆU THEO TRANG
+        brands = query.order_by(
+            ThuongHieu.id.desc()
+        ).offset(
+            (current_page - 1) * per_page
+        ).limit(
+            per_page
+        ).all()
+
+        return render_template(
+            "admin/quan_ly_thuong_hieu.html",
+            brands=brands,
+            kw=kw,
+            total_brands=total_brands,
+            current_page=current_page,
+            total_pages=total_pages
+        )
+
+    # THÊM THƯƠNG HIỆU
+    @tenant_route(
+        "/admin/thuong-hieu/them",
+        methods=["GET", "POST"]
+    )
+    @login_required
+    def add_brand():
+
+        # KIỂM TRA QUYỀN
+        if current_user.userRole != UserRole.ADMIN:
+            flash(
+                "Bạn không có quyền thực hiện chức năng này!",
+                "danger"
+            )
+            return redirect(url_for("brand_management"))
+
+        if request.method == "POST":
+
+            # LẤY DỮ LIỆU FORM
+            ten_thuong_hieu = request.form.get(
+                "tenThuongHieu", ""
+            ).strip()
+
+            quoc_gia = request.form.get(
+                "quocGia", ""
+            ).strip()
+
+            mo_ta = request.form.get(
+                "moTa", ""
+            ).strip()
+
+            logo_file = request.files.get("logo_file")
+
+            try:
+                # KIỂM TRA THÔNG TIN BẮT BUỘC
+                if not ten_thuong_hieu:
+                    raise ValueError(
+                        "Vui lòng nhập tên thương hiệu!"
+                    )
+
+                # KIỂM TRA TRÙNG TÊN THƯƠNG HIỆU
+                existed = ThuongHieu.query.filter(
+                    ThuongHieu.cua_hang_id == g.cua_hang.id,
+                    db.func.lower(ThuongHieu.tenThuongHieu)
+                    == ten_thuong_hieu.lower()
+                ).first()
+
+                if existed:
+                    raise ValueError(
+                        "Tên thương hiệu đã tồn tại!"
+                    )
+
+                # SINH MÃ THƯƠNG HIỆU
+                ma_thuong_hieu = dao.generate_brand_code(
+                    g.cua_hang.id
+                )
+
+                # UPLOAD LOGO LÊN CLOUDINARY
+                logo_url = None
+
+                if logo_file and logo_file.filename:
+                    result = cloudinary.uploader.upload(
+                        logo_file,
+                        folder="nycosmetics/brands",
+                        public_id=ma_thuong_hieu,
+                        overwrite=True,
+                        resource_type="image"
+                    )
+
+                    logo_url = result.get("secure_url")
+
+                # TẠO THƯƠNG HIỆU
+                brand = ThuongHieu(
+                    cua_hang_id=g.cua_hang.id,
+                    maThuongHieu=ma_thuong_hieu,
+                    tenThuongHieu=ten_thuong_hieu,
+                    quocGia=quoc_gia or None,
+                    logo=logo_url,
+                    moTa=mo_ta or None,
+                    trangThai=True
+                )
+
+                # LƯU DATABASE
+                db.session.add(brand)
+                db.session.commit()
+
+                flash(
+                    "Thêm thương hiệu thành công!",
+                    "success"
+                )
+
+                return redirect(
+                    url_for("brand_management")
+                )
+
+            except ValueError as e:
+                db.session.rollback()
+                flash(str(e), "danger")
+
+            except Exception as e:
+                db.session.rollback()
+                print("Lỗi thêm thương hiệu:", e)
+
+                flash(
+                    "Không thể thêm thương hiệu. "
+                    "Vui lòng kiểm tra lại dữ liệu!",
+                    "danger"
+                )
+
+        return render_template(
+            "admin/them_thuong_hieu.html"
+        )
+
+    # SỬA THƯƠNG HIỆU
+    @tenant_route(
+        "/admin/thuong-hieu/sua/<int:brand_id>",
+        methods=["GET", "POST"]
+    )
+    @login_required
+    def edit_brand(brand_id):
+
+        # KIỂM TRA QUYỀN
+        if current_user.userRole != UserRole.ADMIN:
+            flash(
+                "Bạn không có quyền thực hiện chức năng này!",
+                "danger"
+            )
+            return redirect(url_for("brand_management"))
+
+        # TÌM THƯƠNG HIỆU THEO ID VÀ CỬA HÀNG
+        brand = ThuongHieu.query.filter_by(
+            id=brand_id,
+            cua_hang_id=g.cua_hang.id
+        ).first()
+
+        if not brand:
+            flash(
+                "Không tìm thấy thương hiệu!",
+                "danger"
+            )
+            return redirect(url_for("brand_management"))
+
+        if request.method == "POST":
+
+            # LẤY DỮ LIỆU FORM
+            ten_thuong_hieu = request.form.get(
+                "tenThuongHieu", ""
+            ).strip()
+
+            quoc_gia = request.form.get(
+                "quocGia", ""
+            ).strip()
+
+            mo_ta = request.form.get(
+                "moTa", ""
+            ).strip()
+
+            logo_file = request.files.get("logo_file")
+
+            try:
+                # KIỂM TRA THÔNG TIN BẮT BUỘC
+                if not ten_thuong_hieu:
+                    raise ValueError(
+                        "Vui lòng nhập tên thương hiệu!"
+                    )
+
+                # KIỂM TRA TRÙNG TÊN THƯƠNG HIỆU
+                existed = ThuongHieu.query.filter(
+                    ThuongHieu.cua_hang_id == g.cua_hang.id,
+                    ThuongHieu.id != brand_id,
+                    db.func.lower(ThuongHieu.tenThuongHieu)
+                    == ten_thuong_hieu.lower()
+                ).first()
+
+                if existed:
+                    raise ValueError(
+                        "Tên thương hiệu đã được sử dụng!"
+                    )
+
+                # CẬP NHẬT THÔNG TIN THƯƠNG HIỆU
+                brand.tenThuongHieu = ten_thuong_hieu
+                brand.quocGia = quoc_gia or None
+                brand.moTa = mo_ta or None
+
+                # UPLOAD LOGO LÊN CLOUDINARY
+                if logo_file and logo_file.filename:
+                    result = cloudinary.uploader.upload(
+                        logo_file,
+                        folder="nycosmetics/brands",
+                        public_id=brand.maThuongHieu,
+                        overwrite=True,
+                        resource_type="image"
+                    )
+
+                    brand.logo = result.get("secure_url")
+
+                # LƯU DATABASE
+                db.session.commit()
+
+                flash(
+                    "Cập nhật thương hiệu thành công!",
+                    "success"
+                )
+
+                return redirect(
+                    url_for("brand_management")
+                )
+
+            except ValueError as e:
+                db.session.rollback()
+                flash(str(e), "danger")
+
+            except Exception as e:
+                db.session.rollback()
+
+                print("Lỗi sửa thương hiệu:", e)
+
+                flash(
+                    "Không thể cập nhật thương hiệu. "
+                    "Vui lòng kiểm tra lại dữ liệu!",
+                    "danger"
+                )
+
+        return render_template(
+            "admin/sua_thuong_hieu.html",
+            brand=brand
+        )
+
+    # ẨN THƯƠNG HIỆU
+    @tenant_route(
+        "/admin/thuong-hieu/xoa/<int:brand_id>",
+        methods=["POST"]
+    )
+
+    @login_required
+    def delete_brand(brand_id):
+
+        if current_user.userRole != UserRole.ADMIN:
+            flash("Bạn không có quyền thực hiện chức năng này!", "danger")
+            return redirect(url_for("brand_management"))
+
+        brand = ThuongHieu.query.filter_by(
+            id=brand_id,
+            cua_hang_id=g.cua_hang.id
+        ).first()
+
+        if not brand:
+            flash("Không tìm thấy thương hiệu!", "danger")
+            return redirect(url_for("brand_management"))
+
+        try:
+            brand.trangThai = False
+
+            db.session.commit()
+
+            flash("Đã ẩn thương hiệu thành công!", "success")
+
+        except Exception as e:
+            db.session.rollback()
+            print("Lỗi ẩn thương hiệu:", e)
+            flash("Không thể ẩn thương hiệu!", "danger")
+
+        return redirect(url_for("brand_management"))
 
 @login.user_loader
 def get_user(user_id):
