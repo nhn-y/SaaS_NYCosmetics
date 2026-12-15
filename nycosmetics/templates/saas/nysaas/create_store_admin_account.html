@@ -1,0 +1,218 @@
+
+
+{% extends "saas/base.html" %}
+
+{% block title %}Tạo tài khoản Admin cửa hàng{% endblock %}
+
+{% block content %}
+
+<div class="create-admin-page">
+
+
+<!-- HEADER -->
+<div class="create-admin-header">
+    <h3>Tạo tài khoản Admin cửa hàng</h3>
+    <p>Thiết lập tài khoản quản trị viên để quản lý hoạt động cửa hàng.</p>
+</div>
+
+<!-- THÔNG TIN CỬA HÀNG -->
+<div class="store-info">
+    <div class="store-info-icon">
+        <i class="fas fa-store"></i>
+    </div>
+
+    <div>
+        <div class="store-info-label">Đang tạo tài khoản cho cửa hàng</div>
+        <div class="store-info-name">
+            {{ cua_hang.ten_cua_hang }}
+        </div>
+    </div>
+</div>
+
+<!-- FORM -->
+<div class="admin-form-card">
+
+    <div class="admin-form-title">
+        <h5>Thông tin tài khoản</h5>
+        <p>Vui lòng nhập đầy đủ thông tin bên dưới.</p>
+    </div>
+
+    <form method="POST">
+        <div class="admin-form-body">
+
+            <!-- THÔNG TIN CÁ NHÂN -->
+            <div class="form-section">
+                <div class="form-section-title">
+                    <i class="fas fa-user"></i>
+                    Thông tin cá nhân
+                </div>
+
+                <div class="row">
+                    <div class="col-md-6">
+                        <div class="admin-form-group">
+                            <label>Họ và tên <span class="required">*</span></label>
+
+                            <div class="admin-input-wrapper">
+                                <i class="fas fa-user"></i>
+                                <input
+                                    type="text"
+                                    name="name"
+                                    class="admin-input"
+                                    placeholder="Nhập họ và tên Admin"
+                                    value="{{ request.form.get('name', '') }}"
+                                    required
+                                >
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="col-md-6">
+                        <div class="admin-form-group">
+                            <label>Số điện thoại <span class="required">*</span></label>
+
+                            <div class="admin-input-wrapper">
+                                <i class="fas fa-phone"></i>
+                                <input
+                                    type="tel"
+                                    name="dienThoai"
+                                    class="admin-input"
+                                    placeholder="Nhập số điện thoại"
+                                    maxlength="10"
+                                    pattern="0[0-9]{9}"
+                                    value="{{ request.form.get('dienThoai', '') }}"
+                                    required
+                                >
+                            </div>
+
+                            <small>Số điện thoại gồm 10 chữ số, bắt đầu bằng số 0.</small>
+                        </div>
+                    </div>
+
+                    <div class="col-12">
+                        <div class="admin-form-group">
+                            <label>Email <span class="required">*</span></label>
+
+                            <div class="admin-input-wrapper">
+                                <i class="fas fa-envelope"></i>
+                                <input
+                                    type="email"
+                                    name="email"
+                                    class="admin-input"
+                                    placeholder="example@gmail.com"
+                                    value="{{ request.form.get('email', '') }}"
+                                    required
+                                >
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- THÔNG TIN ĐĂNG NHẬP -->
+            <div class="form-section">
+                <div class="form-section-title">
+                    <i class="fas fa-lock"></i>
+                    Thông tin đăng nhập
+                </div>
+
+                <div class="row">
+                    <div class="col-md-6">
+                        <div class="admin-form-group">
+                            <label>Tên đăng nhập <span class="required">*</span></label>
+
+                            <div class="admin-input-wrapper">
+                                <i class="fas fa-at"></i>
+                                <input
+                                    type="text"
+                                    name="username"
+                                    class="admin-input"
+                                    placeholder="Nhập tên đăng nhập"
+                                    value="{{ request.form.get('username', '') }}"
+                                    required
+                                >
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="col-md-6">
+                        <div class="admin-form-group">
+                            <label>Mật khẩu <span class="required">*</span></label>
+
+                            <div class="admin-input-wrapper">
+                                <i class="fas fa-key"></i>
+                                <input
+                                    type="password"
+                                    name="password"
+                                    id="adminPassword"
+                                    class="admin-input"
+                                    placeholder="Tối thiểu 8 ký tự"
+                                    minlength="8"
+                                    required
+                                >
+
+                                <button
+                                    type="button"
+                                    class="password-toggle"
+                                    onclick="toggleAdminPassword('adminPassword', this)"
+                                >
+                                    <i class="fas fa-eye"></i>
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="col-md-6">
+                        <div class="admin-form-group">
+                            <label>Xác nhận mật khẩu <span class="required">*</span></label>
+
+                            <div class="admin-input-wrapper">
+                                <i class="fas fa-lock"></i>
+                                <input
+                                    type="password"
+                                    name="confirm_password"
+                                    id="confirmAdminPassword"
+                                    class="admin-input"
+                                    placeholder="Nhập lại mật khẩu"
+                                    minlength="8"
+                                    required
+                                >
+
+                                <button
+                                    type="button"
+                                    class="password-toggle"
+                                    onclick="toggleAdminPassword('confirmAdminPassword', this)"
+                                >
+                                    <i class="fas fa-eye"></i>
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+        </div>
+
+        <!-- BUTTON -->
+        <div class="admin-form-footer">
+            <a
+                href="{{ url_for('nysaas.quan_ly_cua_hang') }}"
+                class="btn-admin-cancel"
+            >
+                <i class="fas fa-arrow-left"></i>
+                Quay lại
+            </a>
+
+            <button type="submit" class="btn-admin-submit">
+                <i class="fas fa-user-plus"></i>
+                Tạo tài khoản Admin
+            </button>
+        </div>
+    </form>
+</div>
+```
+
+</div>
+
+<script>     function toggleAdminPassword(inputId, button) {         const input = document.getElementById(inputId);         const icon = button.querySelector("i");          if (input.type === "password") {             input.type = "text";             icon.classList.remove("fa-eye");             icon.classList.add("fa-eye-slash");         } else {             input.type = "password";             icon.classList.remove("fa-eye-slash");             icon.classList.add("fa-eye");         }     } \</script>
+
+{% endblock %}

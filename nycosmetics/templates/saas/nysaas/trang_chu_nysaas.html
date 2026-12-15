@@ -1,14 +1,13 @@
-{% extends 'saas/nysaas/base.html' %}
+{% extends 'saas/base.html' %}
 
 {% block content %}
-<!-- Hero Banner Giới thiệu nền tảng NYSaaS -->
 <section class="py-5 text-white text-center shadow-sm"
          style="background: linear-gradient(135deg, #13c54a 0%, #0ea03b 100%); border-bottom-left-radius: 28px; border-bottom-right-radius: 28px;">
     <div class="container py-4">
-        <span class="badge bg-white text-success mb-3 px-3 py-2 fw-bold rounded-pill shadow-sm">Nền tảng SaaS Quản lý Bán hàng</span>
-        <h1 class="display-5 fw-bold mb-3">Nền tảng Quản lý Bán hàng Đa Cửa Hàng NYSaaS</h1>
+        <span class="badge bg-white text-success mb-3 px-3 py-2 fw-bold rounded-pill shadow-sm">SaaS Quản Lý Bán Hàng</span>
+        <h1 class="display-5 fw-bold mb-3">Nền Tảng Quản Lý Bán Hàng Đa Cửa Hàng NYSaaS</h1>
         <p class="lead mb-4 mx-auto" style="max-width: 720px;">
-            Một tài khoản SaaS duy nhất — Khởi tạo & quản lý nhiều cửa hàng mỹ phẩm độc lập trên hạ tầng đám mây AWS.
+            Một tài khoản SaaS duy nhất - Khởi tạo & quản lý nhiều cửa hàng độc lập trên hạ tầng đám mây AWS.
         </p>
         <div class="d-flex justify-content-center gap-3 flex-wrap">
             <a href="#bang-gia" class="btn btn-light btn-lg fw-bold text-success px-4 rounded-pill shadow-sm">Xem bảng giá các gói</a>
@@ -60,10 +59,13 @@
                                     Đăng ký gói
                                 </button>
                             {% else %}
-                                <a href="{{ url_for('public.login', account_type='SAAS', goi_id=goi.id) }}"
-                                   class="btn btn-outline-success w-100 py-2 fw-bold rounded-pill">
-                                    Đăng ký gói
-                                </a>
+                                <form method="POST"
+                                      action="{{ url_for('nysaas.dang_ky_goi', goi_id=goi.id) }}">
+                                    <button type="submit"
+                                            class="btn btn-outline-success w-100 py-2 fw-bold rounded-pill">
+                                        Đăng ký gói
+                                    </button>
+                                </form>
                             {% endif %}
                         </div>
                     </div>
@@ -113,7 +115,8 @@ document.addEventListener('DOMContentLoaded', function () {
             modalTenGoi.textContent = this.getAttribute('data-ten-goi');
             modalGiaGoi.textContent = this.getAttribute('data-gia-goi');
             modalThoiHan.textContent = this.getAttribute('data-thoi-han');
-            formDangKyGoi.action = `/dang-ky-goi/${goiId}`;
+            formDangKyGoi.action = `/nysaas/dang-ky-goi/${goiId}`;
+            formDangKyGoi.method = 'POST';
         });
     });
 

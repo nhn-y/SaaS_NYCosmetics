@@ -1,4 +1,4 @@
-{% extends 'saas/nysaas/base.html' %}
+{% extends 'saas/base.html' %}
 
 {% block title %}Hoàn tất thanh toán - NYSaaS{% endblock %}
 
@@ -70,7 +70,14 @@
                 <!-- Tiêu đề & Nút quay lại (hủy giao dịch PENDING) -->
                 <div class="d-flex align-items-center justify-content-between mb-4">
                     <div class="d-flex align-items-center">
-                        <a href="{{ url_for('public.huy_thanh_toan') }}" class="text-decoration-none text-dark fs-3 me-3 lh-1">&lsaquo;</a>
+                        <form method="POST"
+                              action="{{ url_for('nysaas.huy_thanh_toan', dang_ky_id=dang_ky.id) }}">
+                            <button type="submit"
+                                    class="btn btn-link text-decoration-none text-dark fs-3 me-3 lh-1">
+                                &lsaquo;
+                            </button>
+                        </form>
+
                         <h4 class="fw-bold mb-0">Hoàn tất thanh toán</h4>
                     </div>
                     <span class="badge bg-warning text-dark rounded-pill px-3 py-2 small" id="countdownBadge">
@@ -93,7 +100,7 @@
                 </div>
 
                 <!-- Form xác nhận thanh toán -->
-                <form method="POST" action="{{ url_for('public.xac_nhan_thanh_toan', goi_id=goi.id) }}">
+                <form method="POST" action="{{ url_for('nysaas.xac_nhan_thanh_toan', goi_id=goi.id) }}">
                     <input type="hidden" name="ma_giao_dich" value="{{ ma_giao_dich }}">
 
                     <div class="d-flex flex-column gap-3 mb-4">
@@ -200,11 +207,12 @@
                     </div>
 
                     <button type="submit" class="btn w-100 py-3 fw-bold text-white rounded-pill shadow-sm fs-6" style="background-color: #13c54a;">
-                        Tôi đã thanh toán &amp; Hoàn tất đăng ký
+                        Tôi đã chuyển khoản
                     </button>
 
                     <p class="text-muted small text-center mt-3 mb-0">
-                        Bằng việc xác nhận, gói dịch vụ sẽ chuyển sang trạng thái ACTIVE trên hệ thống NYSaaS.
+                        Hệ thống NYSaaS sẽ kiểm tra giao dịch và kích hoạt gói dịch vụ cho bạn trong vòng 24h.
+                        Cảm ơn bạn đã lựa chọn NYSaaS!
                     </p>
                 </form>
             </div>

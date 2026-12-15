@@ -141,7 +141,6 @@ def load_saas_accounts(keyword='', status=None, page=1, page_size=10):
         q = q.filter(TaiKhoanSaaS.trang_thai == status)
     return q.order_by(TaiKhoanSaaS.created_at.desc()).paginate(page=page, per_page=page_size, error_out=False)
 
-
 def create_store(tai_khoan_saas_id, ten_cua_hang, slug, email=None, so_dien_thoai=None, dia_chi=None, trang_thai='PENDING'):
     if not db.session.get(TaiKhoanSaaS, tai_khoan_saas_id) or CuaHang.query.filter_by(slug=_clean(slug)).first():
         return None
@@ -149,21 +148,17 @@ def create_store(tai_khoan_saas_id, ten_cua_hang, slug, email=None, so_dien_thoa
                   email=_clean(email), so_dien_thoai=_clean(so_dien_thoai), dia_chi=_clean(dia_chi), trang_thai=trang_thai)
     return _commit(obj)
 
-
 def get_store_by_id(cua_hang_id):
     return db.session.get(CuaHang, cua_hang_id)
 
-
 def get_store_by_slug(slug):
     return CuaHang.query.filter_by(slug=_clean(slug).lower()).first()
-
 
 def load_stores_by_saas_account(account_id, status=None):
     q = CuaHang.query.filter_by(tai_khoan_saas_id=account_id)
     if status:
         q = q.filter(CuaHang.trang_thai == status)
     return q.order_by(CuaHang.created_at.desc()).all()
-
 
 def update_store(cua_hang_id, **fields):
     obj = get_store_by_id(cua_hang_id)
@@ -176,10 +171,8 @@ def update_store(cua_hang_id, **fields):
     _commit()
     return obj
 
-
 def get_store_theme(cua_hang_id=None):
     return CauHinhGiaoDien.query.filter_by(cua_hang_id=_sid(cua_hang_id)).first()
-
 
 def save_store_theme(cua_hang_id=None, **fields):
     sid = _sid(cua_hang_id)

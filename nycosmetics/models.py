@@ -98,6 +98,12 @@ class TaiKhoanSaaS(UserMixin, db.Model):
         lazy=True
     )
 
+    dang_ky_dich_vus = db.relationship(
+        "DangKyDichVu",
+        back_populates="tai_khoan_saas",
+        lazy=True
+    )
+
     def __str__(self):
         return self.ho_ten
 
@@ -120,18 +126,17 @@ class CuaHang(db.Model):
     ten_cua_hang = db.Column(db.String(150), nullable=False)
     slug = db.Column(db.String(100), nullable=False, unique=True)
 
-    email = db.Column(db.String(150))
-    so_dien_thoai = db.Column(db.String(20))
+    email = db.Column(db.String(150), nullable=False)
+    so_dien_thoai = db.Column(db.String(10), nullable=False)
     dia_chi = db.Column(db.String(255))
 
     trang_thai = db.Column(
         db.Enum(
-            "PENDING", "ACTIVE", "READ_ONLY",
-            "SUSPENDED", "CLOSED",
+            "ACTIVE", "READ_ONLY", "CLOSED",
             name="cua_hang_status"
         ),
         nullable=False,
-        default="PENDING"
+        default="ACTIVE"
     )
 
     created_at = db.Column(db.DateTime, nullable=False, default=datetime.utcnow)
@@ -147,16 +152,17 @@ class CuaHang(db.Model):
         back_populates="cua_hangs"
     )
 
-    cau_hinh_giao_dien = db.relationship(
-        "CauHinhGiaoDien",
-        back_populates="cua_hang",
-        uselist=False
-    )
-
     dang_ky_dich_vus = db.relationship(
         "DangKyDichVu",
         back_populates="cua_hang",
         lazy=True
+    )
+
+    cau_hinh_giao_dien = db.relationship(
+        "CauHinhGiaoDien",
+        back_populates="cua_hang",
+        uselist=False,
+        cascade="all, delete-orphan"
     )
 
     __table_args__ = (
@@ -222,7 +228,6 @@ class CauHinhGiaoDien(db.Model):
         back_populates="cau_hinh_giao_dien"
     )
 
-
 # ============================================================
 # 5. GÓI DỊCH VỤ
 # ============================================================
@@ -272,16 +277,21 @@ class GoiDichVu(db.Model):
 # 6. ĐĂNG KÝ DỊCH VỤ
 # Lưu lịch sử đăng ký của từng cửa hàng
 # ============================================================
-
 class DangKyDichVu(db.Model):
     __tablename__ = "dang_ky_dich_vu"
 
     id = db.Column(db.BigInteger, primary_key=True, autoincrement=True)
 
+    tai_khoan_saas_id = db.Column(
+        db.BigInteger,
+        db.ForeignKey("tai_khoan_saas.id"),
+        nullable=False
+    )
+
     cua_hang_id = db.Column(
         db.BigInteger,
         db.ForeignKey("cua_hang.id"),
-        nullable=False
+        nullable=True
     )
 
     goi_dich_vu_id = db.Column(
@@ -295,14 +305,13 @@ class DangKyDichVu(db.Model):
         db.ForeignKey("dang_ky_dich_vu.id")
     )
 
-    chu_ky = db.Column(
-        db.Enum("MONTHLY", "YEARLY", name="chu_ky_dich_vu"),
-        nullable=False,
-        default="MONTHLY"
-    )
-
     gia_tai_thoi_diem_dang_ky = db.Column(
         db.Numeric(14, 2),
+        nullable=False
+    )
+
+    thoi_han_ngay_tai_thoi_diem_dang_ky = db.Column(
+        db.Integer,
         nullable=False
     )
 
@@ -311,8 +320,11 @@ class DangKyDichVu(db.Model):
 
     trang_thai = db.Column(
         db.Enum(
-            "PENDING", "ACTIVE", "EXPIRED",
-            "CANCELLED", "FAILED",
+            "PENDING",
+            "ACTIVE",
+            "EXPIRED",
+            "CANCELLED",
+            "FAILED",
             name="dang_ky_dich_vu_status"
         ),
         nullable=False,
@@ -321,7 +333,22 @@ class DangKyDichVu(db.Model):
 
     ly_do_ket_thuc = db.Column(db.String(255))
 
-    created_at = db.Column(db.DateTime, nullable=False, default=datetime.utcnow)
+    created_at = db.Column(
+        db.DateTime,
+        nullable=False,
+        default=datetime.utcnow
+    )
+
+    da_thong_bao_ket_qua = db.Column(
+        db.Boolean,
+        nullable=False,
+        default=False
+    )
+
+    tai_khoan_saas = db.relationship(
+        "TaiKhoanSaaS",
+        back_populates="dang_ky_dich_vus"
+    )
 
     cua_hang = db.relationship(
         "CuaHang",
@@ -386,7 +413,7 @@ class ThanhToan(db.Model):
 
     trang_thai = db.Column(
         db.Enum(
-            "PENDING", "SUCCESS", "FAILED", "REFUNDED",
+            "PENDING", "SUCCESS", "FAILED",
             name="thanh_toan_status"
         ),
         nullable=False,

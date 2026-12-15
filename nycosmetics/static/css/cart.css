@@ -5,7 +5,7 @@
 
 .sidebar {
     width: 250px;
-    background-color: #E7C6FF;
+    background-color: var(--sidebar-bg);
     padding: 20px 15px;
     flex-shrink: 0;
 }
@@ -59,13 +59,13 @@
 .payment-method-pill { background-color: #bbf7d0; }
 
 .btn-continue-shopping {
-    background-color: #13c54a;
+    background-color: var(--primary-color);
     color: white;
     border-radius: 50px; border: none; padding: 10px 30px;
 }
 
 .btn-checkout-now {
-    background-color: #13c54a;
+    background-color: var(--primary-color);
     color: white;
     border: none; transition: 0.3s;
 }

@@ -1,11 +1,39 @@
-<footer class="mt-1 text-white" style="background:#13c54a;">
+{% set theme = g.cua_hang.cau_hinh_giao_dien if g.cua_hang else none %}
+
+{% set ten_thuong_hieu =
+    theme.ten_thuong_hieu
+    if theme and theme.ten_thuong_hieu
+    else g.cua_hang.ten_cua_hang
+%}
+
+<footer class="mt-1 text-white store-primary-bg">
+
     <div class="container p-4">
-        <h5 class="fw-bold">NYCosmetics</h5>
-        <p class="m-0">📍 Số 62, đường Lê Thị Kỉnh, xã Nhà Bè, TP.HCM</p>
-        <p class="m-0">📞 036 2966 789</p>
+
+        <h5 class="fw-bold">{{ ten_thuong_hieu }}</h5>
+
+        {% if g.cua_hang.dia_chi %}
+        <p class="m-0">
+            📍 {{ g.cua_hang.dia_chi }}
+        </p>
+        {% endif %}
+
+        {% if g.cua_hang.so_dien_thoai %}
+        <p class="m-0">
+            📞 {{ g.cua_hang.so_dien_thoai }}
+        </p>
+        {% endif %}
+
+        {% if theme and theme.mo_ta %}
+        <p class="mt-2 mb-0">
+            {{ theme.mo_ta }}
+        </p>
+        {% endif %}
 
     </div>
-    <div class="text-center p-2" style="background:#13c54a;">
-        © 2026 - Bản quyền thuộc NYCosmetics
+
+    <div class="text-center p-2 store-primary-bg">
+        © 2026 - Bản quyền thuộc {{ ten_thuong_hieu }}
     </div>
+
 </footer>

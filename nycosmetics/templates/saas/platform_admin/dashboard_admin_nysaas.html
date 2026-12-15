@@ -4,7 +4,7 @@
 
 {% block extra_css %}
 <link rel="stylesheet"
-      href="{{ url_for('static', filename='css/admin.css') }}">
+      href="{{ url_for('static', filename='css/nysaas.css') }}">
 {% endblock %}
 
 {% block content %}
@@ -16,37 +16,38 @@
 
         <a href="{{ url_for('platform_admin.dashboard') }}"
            class="btn btn-primary-active">
-            📊 Tổng quan nền tảng
+            Tổng quan nền tảng
         </a>
 
         <a href="{{ url_for('platform_admin.accounts') }}"
            class="btn btn-primary">
-            👥 Quản lý tài khoản SaaS
+            Quản lý tài khoản SaaS
         </a>
 
-        <a href="{{ url_for('platform_admin.stores') }}"
-           class="btn btn-primary">
-            🏪 Quản lý cửa hàng
-        </a>
+<!--        <a href="{{ url_for('platform_admin.stores') }}"-->
+<!--           class="btn btn-primary">-->
+<!--            Quản lý cửa hàng-->
+<!--        </a>-->
 
-        <a href="{{ url_for('platform_admin.plans') }}"
-           class="btn btn-primary">
-            💎 Quản lý gói dịch vụ
-        </a>
+<!--        <a href="{{ url_for('platform_admin.plans') }}"-->
+<!--           class="btn btn-primary">-->
+<!--            Quản lý gói dịch vụ-->
+<!--        </a>-->
 
         <a href="{{ url_for('platform_admin.subscriptions') }}"
            class="btn btn-primary">
-            📋 Quản lý đăng ký dịch vụ
+            Quản lý đăng ký dịch vụ
         </a>
 
-        <a href="{{ url_for('platform_admin.payments') }}"
-           class="btn btn-primary">
-            💳 Quản lý thanh toán
-        </a>
+        <a
+            href="{{ url_for('platform_admin.quan_ly_thanh_toan') }}"
+            class="btn btn-primary payment-menu"
+        >
+            <span>Quản lý thanh toán</span>
 
-        <a href="{{ url_for('platform_admin.logout') }}"
-           class="btn btn-primary">
-            🚪 Đăng xuất
+            <span class="payment-badge">
+                {{ pending_payments }}
+            </span>
         </a>
 
     </aside>
@@ -199,7 +200,7 @@
             <div class="dashboard-table-header">
                 <h4>Danh sách giao dịch gần đây</h4>
 
-                <a href="{{ url_for('platform_admin.payments') }}"
+                <a href="{{ url_for('platform_admin.quan_ly_thanh_toan') }}"
                    class="btn-action">
                     Quản lý thanh toán
                 </a>

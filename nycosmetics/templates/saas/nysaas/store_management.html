@@ -1,0 +1,267 @@
+
+{% extends "saas/base.html" %}
+
+{% block content %}
+
+<div class="app-container">
+    <!-- SIDEBAR -->
+    <aside class="sidebar">
+
+        <a href="{{ url_for('nysaas.dashboard') }}"
+           class="btn btn-primary">
+            📊 Tổng quan
+        </a>
+
+        <a href="{{ url_for('nysaas.quan_ly_cua_hang') }}"
+           class="btn btn-primary-active">
+            🏪 Quản lý cửa hàng
+        </a>
+
+        <a href="{{ url_for('nysaas.lich_su_dang_ky') }}"
+           class="btn btn-primary">
+            📋 Lịch sử đăng ký
+        </a>
+
+        <a href="{{ url_for('public.home') }}"
+           class="btn btn-primary">
+            💎 Xem gói dịch vụ
+        </a>
+
+<!--        <a href="{{ url_for('public.home') }}"-->
+<!--           class="btn btn-primary">-->
+<!--            ⚙️ Tài khoản-->
+<!--        </a>-->
+    </aside>
+
+    <!-- MAIN CONTENT -->
+    <main class="main-content">
+        <div class="d-flex justify-content-between align-items-center mb-4">
+            <div>
+                <h3 class="fw-bold">Quản lý cửa hàng</h3>
+                <p class="text-muted mb-0">
+                    Quản lý các cửa hàng đang có gói dịch vụ còn hiệu lực.
+                </p>
+            </div>
+        </div>
+
+        <!-- TÌM KIẾM -->
+        <div class="card shadow-sm border-0 mb-4">
+            <div class="card-body">
+                <form method="GET"
+                      action="{{ url_for('nysaas.quan_ly_cua_hang') }}"
+                      class="row g-2">
+
+                    <div class="col-md-10">
+                        <input type="text"
+                               name="q"
+                               class="form-control"
+                               placeholder="Nhập tên cửa hàng cần tìm..."
+                               value="{{ q }}">
+                    </div>
+
+                    <div class="col-md-2">
+                        <button type="submit"
+                                class="btn btn-primary w-100">
+                            <i class="fa-solid fa-magnifying-glass me-1"></i>
+                            Tìm kiếm
+                        </button>
+                    </div>
+
+                </form>
+            </div>
+        </div>
+
+        <!-- DANH SÁCH CỬA HÀNG -->
+        <div class="card shadow-sm border-0">
+
+            <div class="card-header bg-white py-3">
+                <strong>Danh sách cửa hàng</strong>
+                <span class="text-muted">
+                    ({{ pagination.total }} cửa hàng)
+                </span>
+            </div>
+
+            <div class="card-body">
+
+                <div class="table-responsive">
+
+                    <table class="table table-hover align-middle">
+
+                        <thead class="table-light">
+                            <tr>
+                                <th>STT</th>
+                                <th>Cửa hàng</th>
+                                <th>Tài khoản SaaS</th>
+                                <th>Gói dịch vụ</th>
+                                <th>Ngày hết hạn</th>
+                                <th>Trạng thái</th>
+                                <th class="text-center">Thao tác</th>
+                            </tr>
+                        </thead>
+
+                        <tbody>
+
+                            {% for row in rows %}
+
+                            {% set store = row[0] %}
+                            {% set subscription = row[1] %}
+
+                            <tr>
+                                <td>
+                                    {{ (pagination.page - 1) * pagination.per_page + loop.index }}
+                                </td>
+
+                                <td>
+                                    <strong>{{ store.ten_cua_hang }}</strong>
+                                    <br>
+                                    <small class="text-muted">
+                                        /{{ store.slug }}
+                                    </small>
+                                </td>
+
+                                <td>
+                                    {{ store.tai_khoan_saas.ho_ten }}
+                                    <br>
+                                    <small class="text-muted">
+                                        {{ store.tai_khoan_saas.email }}
+                                    </small>
+                                </td>
+
+                                <td>
+                                    <span class="badge bg-primary">
+                                        {{ subscription.goi_dich_vu.ten_goi }}
+                                    </span>
+                                </td>
+
+                                <td>
+                                    {% if subscription.ngay_ket_thuc %}
+                                        {{ subscription.ngay_ket_thuc.strftime('%d/%m/%Y') }}
+                                    {% else %}
+                                        Không giới hạn
+                                    {% endif %}
+                                </td>
+
+                                <td>
+                                    {% if store.trang_thai == 'ACTIVE' %}
+                                        <span class="badge bg-success">Hoạt động</span>
+                                    {% elif store.trang_thai == 'READ_ONLY' %}
+                                        <span class="badge bg-warning text-dark">Chỉ đọc</span>
+                                    {% elif store.trang_thai == 'CLOSED' %}
+                                        <span class="badge bg-secondary">Đã đóng</span>
+                                    {% else %}
+                                        <span class="badge bg-danger">
+                                            {{ store.trang_thai }}
+                                        </span>
+                                    {% endif %}
+                                </td>
+
+                                <td>
+                                    <div class="d-flex justify-content-center gap-2">
+
+                                        <!-- TẠO ADMIN -->
+                                        <a href="{{ url_for(
+                                            'nysaas.tao_admin_cua_hang',
+                                            store_id=store.id
+                                        ) }}"
+                                           class="btn btn-sm btn-outline-primary"
+                                           title="Tạo tài khoản Admin">
+                                            <i class="fa-solid fa-user-plus"></i>
+                                            Tạo tài khoản Admin
+                                        </a>
+
+                                        <!-- XEM CỬA HÀNG -->
+                                        <a href="{{ url_for(
+                                            'index',
+                                            store_slug=store.slug
+                                        ) }}"
+                                           target="_blank"
+                                           class="btn btn-sm btn-outline-success"
+                                           title="Xem cửa hàng">
+                                            <i class="fa-solid fa-store"></i>
+                                            Xem cửa hàng
+                                        </a>
+
+                                    </div>
+                                </td>
+                            </tr>
+
+                            {% else %}
+
+                            <tr>
+                                <td colspan="7"
+                                    class="text-center text-muted py-4">
+                                    Không tìm thấy cửa hàng nào có gói dịch vụ còn hiệu lực.
+                                </td>
+                            </tr>
+
+                            {% endfor %}
+
+                        </tbody>
+
+                    </table>
+
+                </div>
+
+                <!-- PHÂN TRANG -->
+                {% if pagination.pages > 1 %}
+
+                <nav class="mt-4">
+                    <ul class="pagination justify-content-center">
+
+                        {% if pagination.has_prev %}
+                        <li class="page-item">
+                            <a class="page-link"
+                               href="{{ url_for(
+                                   'platform_admin.quan_ly_cua_hang',
+                                   page=pagination.prev_num,
+                                   q=q
+                               ) }}">
+                                Trước
+                            </a>
+                        </li>
+                        {% endif %}
+
+                        {% for p in pagination.iter_pages() %}
+                            {% if p %}
+                                <li class="page-item {% if p == pagination.page %}active{% endif %}">
+                                    <a class="page-link"
+                                       href="{{ url_for(
+                                           'platform_admin.quan_ly_cua_hang',
+                                           page=p,
+                                           q=q
+                                       ) }}">
+                                        {{ p }}
+                                    </a>
+                                </li>
+                            {% else %}
+                                <li class="page-item disabled">
+                                    <span class="page-link">...</span>
+                                </li>
+                            {% endif %}
+                        {% endfor %}
+
+                        {% if pagination.has_next %}
+                        <li class="page-item">
+                            <a class="page-link"
+                               href="{{ url_for(
+                                   'platform_admin.quan_ly_cua_hang',
+                                   page=pagination.next_num,
+                                   q=q
+                               ) }}">
+                                Sau
+                            </a>
+                        </li>
+                        {% endif %}
+
+                    </ul>
+                </nav>
+
+                {% endif %}
+
+            </div>
+        </div>
+    </main>
+
+</div>
+
+{% endblock %}

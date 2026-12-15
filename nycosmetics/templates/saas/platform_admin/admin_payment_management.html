@@ -1,0 +1,325 @@
+
+{% extends "saas/base.html" %}
+
+{% block title %}Quản lý thanh toán{% endblock %}
+
+{% block content %}
+<div class="app-container">
+    <aside class="sidebar">
+
+        <a href="{{ url_for('platform_admin.dashboard') }}"
+           class="btn btn-primary">
+            Tổng quan nền tảng
+        </a>
+
+        <a href="{{ url_for('platform_admin.accounts') }}"
+           class="btn btn-primary">
+            Quản lý tài khoản SaaS
+        </a>
+
+<!--        <a href="{{ url_for('platform_admin.stores') }}"-->
+<!--           class="btn btn-primary">-->
+<!--            Quản lý cửa hàng-->
+<!--        </a>-->
+
+<!--        <a href="{{ url_for('platform_admin.plans') }}"-->
+<!--           class="btn btn-primary">-->
+<!--            Quản lý gói dịch vụ-->
+<!--        </a>-->
+
+        <a href="{{ url_for('platform_admin.subscriptions') }}"
+           class="btn btn-primary">
+            Quản lý đăng ký dịch vụ
+        </a>
+
+        <a
+            href="{{ url_for('platform_admin.quan_ly_thanh_toan') }}"
+            class="btn btn-primary-active payment-menu"
+        >
+            <span>Quản lý thanh toán</span>
+
+            <span class="payment-badge">
+                {{ pending_payments }}
+            </span>
+        </a>
+
+    </aside>
+
+    <main class="main-content">
+        <div class="d-flex justify-content-between align-items-center mb-4">
+            <div>
+                <h3 class="fw-bold mb-1">Quản lý thanh toán</h3>
+                <p class="text-muted mb-0">
+                    Theo dõi và xác nhận giao dịch thanh toán của khách hàng.
+                </p>
+            </div>
+        </div>
+
+        <div class="card border-0 shadow-sm">
+            <div class="card-body">
+
+            <!-- TÌM KIẾM VÀ LỌC GIAO DỊCH -->
+            <form method="GET"
+                  action="{{ url_for('platform_admin.quan_ly_thanh_toan') }}"
+                  class="row g-3 mb-4">
+
+                <div class="col-md-5">
+                    <label class="form-label fw-semibold">
+                        Tìm kiếm giao dịch
+                    </label>
+
+                    <input
+                        type="text"
+                        name="kw"
+                        class="form-control"
+                        placeholder="Nhập mã giao dịch hoặc số điện thoại..."
+                        value="{{ kw }}"
+                    >
+                </div>
+
+                <div class="col-md-4">
+                    <label class="form-label fw-semibold">
+                        Trạng thái thanh toán
+                    </label>
+
+                    <select name="trang_thai" class="form-select">
+                        <option value="">Tất cả trạng thái</option>
+
+                        <option value="PENDING"
+                            {% if trang_thai == "PENDING" %}selected{% endif %}>
+                            Đang chờ
+                        </option>
+
+                        <option value="SUCCESS"
+                            {% if trang_thai == "SUCCESS" %}selected{% endif %}>
+                            Thành công
+                        </option>
+
+                        <option value="FAILED"
+                            {% if trang_thai == "FAILED" %}selected{% endif %}>
+                            Thất bại
+                        </option>
+                    </select>
+                </div>
+
+                <!-- NÚT -->
+                <div class="col-md-3 d-flex align-items-end gap-2">
+
+                    <button type="submit" class="btn btn-primary">
+                        <i class="fas fa-search"></i>
+                        Tìm kiếm
+                    </button>
+
+                    <a href="{{ url_for('platform_admin.quan_ly_thanh_toan') }}"
+                       class="btn btn-outline-secondary">
+                        <i class="fas fa-sync-alt"></i>
+                        Đặt lại
+                    </a>
+
+                </div>
+
+            </form>
+
+                <div class="table-responsive">
+                    <table class="table table-hover align-middle">
+                        <thead class="table-light">
+                            <tr>
+                                <th>Mã giao dịch</th>
+                                <th>Tài khoản SaaS</th>
+                                <th>Số điện thoại</th>
+                                <th>Gói dịch vụ</th>
+                                <th>Số tiền</th>
+                                <th>Phương thức</th>
+                                <th>Ngày tạo</th>
+                                <th>Trạng thái</th>
+                                <th class="text-center">Thao tác</th>
+                            </tr>
+                        </thead>
+
+                        <tbody>
+                            {% for tt in thanh_toans %}
+                            <tr>
+                                <td>
+                                    <span class="fw-semibold">
+                                        {{ tt.ma_giao_dich }}
+                                    </span>
+                                </td>
+
+                                <td>
+                                    #{{ tt.dang_ky_dich_vu.tai_khoan_saas_id }}
+                                </td>
+
+                                <td>
+                                    {{ tt.dang_ky_dich_vu.tai_khoan_saas.so_dien_thoai or 'Chưa cập nhật' }}
+                                </td>
+
+                                <td>
+                                    {{ tt.dang_ky_dich_vu.goi_dich_vu.ten_goi }}
+                                </td>
+
+                                <td class="fw-semibold text-success">
+                                    {{ "{:,.0f}".format(tt.so_tien) }}
+                                    {{ tt.don_vi_tien_te }}
+                                </td>
+
+                                <td>
+                                    {{ tt.phuong_thuc }}
+                                </td>
+
+                                <td>
+                                    {{ tt.created_at.strftime('%d/%m/%Y %H:%M') }}
+                                </td>
+
+                                <td>
+                                    {% if tt.trang_thai == "PENDING" %}
+                                        <span class="badge bg-warning text-dark">
+                                            Đang chờ
+                                        </span>
+                                    {% elif tt.trang_thai == "SUCCESS" %}
+                                        <span class="badge bg-success">
+                                            Thành công
+                                        </span>
+                                    {% elif tt.trang_thai == "FAILED" %}
+                                        <span class="badge bg-danger">
+                                            Thất bại
+                                        </span>
+                                    {% endif %}
+                                </td>
+
+                                <td class="text-center">
+                                    {% if tt.trang_thai == "PENDING" %}
+
+                                        <form method="POST"
+                                              action="{{ url_for(
+                                                  'platform_admin.cap_nhat_trang_thai_thanh_toan',
+                                                  thanh_toan_id=tt.id
+                                              ) }}"
+                                              class="d-flex gap-2 justify-content-center">
+
+                                            <select name="trang_thai"
+                                                    class="form-select form-select-sm"
+                                                    style="min-width: 125px;"
+                                                    required>
+                                                <option value="">Chọn trạng thái</option>
+                                                <option value="SUCCESS">Thành công</option>
+                                                <option value="FAILED">Thất bại</option>
+                                            </select>
+
+                                            <button type="submit"
+                                                    class="btn btn-sm btn-primary"
+                                                    onclick="return confirm('Bạn xác nhận cập nhật trạng thái giao dịch này?')">
+                                                Lưu
+                                            </button>
+
+                                        </form>
+
+                                    {% else %}
+                                        <span class="text-muted small">
+                                            Đã xử lý
+                                        </span>
+                                    {% endif %}
+                                </td>
+                            </tr>
+
+                            {% else %}
+                            <tr>
+                                <td colspan="8" class="text-center text-muted py-4">
+                                    Chưa có giao dịch thanh toán nào.
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+
+                <!-- FOOTER PHÂN TRANG -->
+                <div class="footer d-flex justify-content-between align-items-center mt-3">
+
+                    <!-- SỐ LƯỢNG GIAO DỊCH -->
+                    <div class="count">
+                        Hiển thị
+
+                        {% if total_payments > 0 %}
+                            {{ (current_page - 1) * 8 + 1 }}
+                            -
+                            {{ [current_page * 8, total_payments] | min }}
+                        {% else %}
+                            0
+                        {% endif %}
+
+                        của {{ total_payments }} giao dịch
+                    </div>
+
+                    <!-- PHÂN TRANG -->
+                    {% if total_pages > 1 %}
+
+                    <div class="pagination">
+
+                        <!-- TRANG TRƯỚC -->
+                        {% if current_page > 1 %}
+
+                            <a href="{{ url_for(
+                                'platform_admin.quan_ly_thanh_toan',
+                                page=current_page - 1,
+                                kw=kw,
+                                trang_thai=trang_thai
+                            ) }}">‹</a>
+
+                        {% else %}
+
+                            <span class="pagination-disabled">‹</span>
+
+                        {% endif %}
+
+                        <!-- DANH SÁCH TRANG -->
+                        {% for page in range(1, total_pages + 1) %}
+
+                            {% if page <= 5 or page == total_pages %}
+
+                                <a
+                                    href="{{ url_for(
+                                        'platform_admin.quan_ly_thanh_toan',
+                                        page=page,
+                                        kw=kw,
+                                        trang_thai=trang_thai
+                                    ) }}"
+                                    class="{% if page == current_page %}active{% endif %}"
+                                >
+                                    {{ page }}
+                                </a>
+
+                            {% elif page == 6 %}
+
+                                <span class="pagination-dots">...</span>
+
+                            {% endif %}
+
+                        {% endfor %}
+
+                        <!-- TRANG TIẾP -->
+                        {% if current_page < total_pages %}
+
+                            <a href="{{ url_for(
+                                'platform_admin.quan_ly_thanh_toan',
+                                page=current_page + 1,
+                                kw=kw,
+                                trang_thai=trang_thai
+                            ) }}">›</a>
+
+                        {% else %}
+
+                            <span class="pagination-disabled">›</span>
+
+                        {% endif %}
+
+                    </div>
+
+                    {% endif %}
+
+                </div>
+
+            </div>
+        </div>
+    </main>
+</div>
+{% endblock %}

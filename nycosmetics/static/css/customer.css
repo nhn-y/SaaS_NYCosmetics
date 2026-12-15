@@ -1,13 +1,3 @@
-:root {
-    --primary-color: #13c54a;
-    --dark-purple: #3b1c71;
-    --sidebar-bg: #13c54a;
-    --bg-light: #fcfaff;
-    --item-bg: #F3DFFF;        /* Màu nút trong Sidebar */
-    --text-dark: #333;
-    --white: #ffffff;
-}
-
 * { box-sizing: border-box; margin: 0; padding: 0; }
 
 body {
@@ -36,6 +26,15 @@ body {
 
 }
 
+/* Màu chữ trên thanh điều hướng */
+.navbar .nav-link {
+    color: var(--primary-color) !important;
+}
+
+.navbar .nav-link:hover {
+    opacity: 0.8;
+}
+
 .sidebar {
     width: 250px;
     background: var(--sidebar-bg);
@@ -50,28 +49,30 @@ body {
     align-items: center;
     padding: 15px 20px;
     text-decoration: none !important;
-    color: var(--text-dark);
+    color: var(--primary-color) !important;
     font-weight: 600;
     background: var(--item-bg);
     margin-bottom: 12px;
     border-radius: 12px;
-    transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+    transition: all 0.3s ease;
 }
 
+/* Khi rê chuột */
 .nav-item:hover {
+    background: var(--primary-color) !important;
+    color: #ffffff !important;
+    transform: translateX(10px);
+    box-shadow: 0 5px 15px rgba(0,0,0,0.15);
+}
+
+/* Mục đang được chọn */
+.nav-item.active {
     background: var(--white) !important;
     color: var(--primary-color) !important;
-    transform: translateX(10px);
-    box-shadow: 0 5px 15px rgba(0,0,0,0.1);
+    box-shadow: 0 3px 10px rgba(0,0,0,0.08);
 }
 
-.search-group {
-    display: flex;
-    justify-content: center;
-    margin-bottom: 30px;
-}
-
-.input-group-custom {
+.input-group{
     display: flex;
     width: 75%;
     background: var(--white);
@@ -81,41 +82,61 @@ body {
     border: 1px solid #eee;
 }
 
-/* Nút Danh mục trong thanh tìm kiếm */
-.category-btn {
-    background: #f8f9fa !important;
-    border: none !important;
-    border-right: 1px solid #eee !important;
-    padding: 12px 20px !important;
-    font-weight: 600 !important;
-    color: var(--text-dark) !important;
-    min-width: 130px;
+/* Thanh tìm kiếm */
+.search-group-main {
+    display: flex;
+    align-items: stretch;
+    width: 100%;
+    min-height: 48px;
 }
 
-.category-btn:hover {
-    background: #eeeeee !important;
+/* Dropdown Danh mục và Thương hiệu */
+.search-group-main .dropdown {
+    display: flex;
+    align-items: stretch;
 }
 
-/* Ô nhập liệu */
-.search-input {
-    border: none !important;
-    padding: 12px 20px;
-    flex-grow: 1;
-    outline: none;
+.btn-category {
+    height: 48px;
+    min-width: 140px;
+    padding: 0 20px !important;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    white-space: nowrap;
+
+    background-color: var(--primary-color) !important;
+    color: #ffffff !important;
+    border: 1px solid var(--primary-color) !important;
+    border-radius: 0 !important;
+}
+
+/* Ô tìm kiếm */
+.search-group-main .search-input {
+    height: 48px;
+    min-width: 0;
+    flex: 1;
+    border-radius: 0 !important;
 }
 
 /* Nút Lọc */
-.filter-btn {
-    background: #ccc !important;
-    color: var(--text-dark) !important;
-    border: none !important;
-    padding: 12px 30px !important;
-    font-weight: 600 !important;
+.btn-filter-action {
+    height: 48px;
+    min-width: 110px;
+    padding: 0 25px !important;
+
+    background-color: var(--primary-color) !important;
+    color: #ffffff !important;
+    border: 1px solid var(--primary-color) !important;
+    border-radius: 0 !important;
 }
 
-
-.filter-btn:hover {
-    background: #bbb !important;
+.btn-category:hover,
+.btn-category:focus,
+.btn-filter-action:hover,
+.btn-filter-action:focus {
+    color: #ffffff !important;
+    background-color: var(--primary-color) !important;
 }
 
 .main-content {
@@ -177,17 +198,17 @@ body {
 }
 
 .btn-add-to-cart {
-    background-color: green; !important;
+    background-color: var(--primary-color) !important;
     color: white !important;
     border-radius: 20px !important;
-    padding: 10px 10px !important;
+    padding: 10px !important;
     font-weight: bold !important;
     margin-top: auto;
 }
 
-.search-section{
-     background-color: #ccc;
-     margin-bottom:10px;
+.search-section {
+    background-color: var(--bg-light);
+    margin-bottom: 10px;
 }
 
 .product-detail-image {

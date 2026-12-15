@@ -1,6 +1,6 @@
 .order-detail-container {
     padding: 30px;
-    background-color: #f8f7ff;
+    background-color: var(--bg-light);
     min-height: 100vh;
 }
 
@@ -136,6 +136,6 @@
 }
 
 .order-total strong {
-    color: #e75480;
+    color: var(--primary-color);
     font-size: 22px;
 }

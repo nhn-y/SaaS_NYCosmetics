@@ -18,6 +18,7 @@ app = Flask(__name__)
 
 # Nạp cấu hình
 app.config.from_object(Config)
+app.config["MAX_CONTENT_LENGTH"] = 5 * 1024 * 1024  # 5 MB/file request
 
 db = SQLAlchemy(app)
 

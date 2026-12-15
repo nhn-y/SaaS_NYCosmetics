@@ -1,76 +1,59 @@
 <header class="saas-header">
     <div class="saas-header-container">
-
-        <!-- LOGO -->
-        <a href="{{ url_for('public.index') }}" class="saas-logo">
+        <a href="{{ url_for('public.home') }}" class="saas-logo">
             <span class="saas-logo-icon">NY</span>
-            <span class="saas-logo-text">SaaS</span>
+            <span class="saas-logo-text">NYSaaS</span>
         </a>
 
-        <!-- RIGHT CONTENT -->
         <div class="saas-header-right">
-
+            {# PLATFORM ADMIN #}
             {% if session.get('platform_admin_id') %}
 
-                <!-- PLATFORM ADMIN -->
                 <div class="saas-account-info">
-                    <div class="saas-account-avatar">
-                        <i class="fa-solid fa-user-shield"></i>
+                    <div class="saas-account-avatar fw-bold">
+                        {{ (session.get('platform_admin_name') or 'A')[0] | upper }}
                     </div>
 
                     <div class="saas-account-detail">
                         <span class="saas-account-name">
-                            {{ session.get('platform_admin_name', 'Quản trị viên') }}
+                            {{ session.get('platform_admin_name') }}
                         </span>
-
                         <span class="saas-account-role">
-                            Quản trị viên nền tảng
+                            Platform Admin
                         </span>
                     </div>
                 </div>
 
-                <a href="{{ url_for('platform_admin.logout') }}"
+                <a href="{{ url_for('public.logout') }}"
                    class="saas-logout">
-                    <i class="fa-solid fa-right-from-bracket"></i>
                     <span>Đăng xuất</span>
                 </a>
 
+            {# KHÁCH HÀNG SAAS #}
             {% elif session.get('saas_account_id') %}
-
-                <!-- SAAS ACCOUNT -->
+                <a href="{{ url_for('nysaas.dashboard') }}" class="text-decoration-none fw-semibold text-dark small">
+                    Cửa hàng của tôi
+                </a>
                 <div class="saas-account-info">
-                    <div class="saas-account-avatar">
-                        <i class="fa-solid fa-user"></i>
+                    <div class="saas-account-avatar fw-bold">
+                        {{ (session.get('saas_account_name') or 'U')[0] | upper }}
                     </div>
-
                     <div class="saas-account-detail">
-                        <span class="saas-account-name">
-                            {{ session.get('saas_account_name', 'Tài khoản SaaS') }}
-                        </span>
-
-                        <span class="saas-account-role">
-                            Tài khoản quản lý cửa hàng
-                        </span>
+                        <span class="saas-account-name">{{ session.get('saas_account_name') }}</span>
+                        <span class="saas-account-role">Tài khoản SaaS</span>
                     </div>
                 </div>
-
-                <a href="{{ url_for('nysaas.logout') }}"
-                   class="saas-logout">
-                    <i class="fa-solid fa-right-from-bracket"></i>
+                <a href="{{ url_for('public.logout') }}" class="saas-logout">
                     <span>Đăng xuất</span>
                 </a>
-
             {% else %}
-
-                <!-- GUEST -->
-                <a href="{{ url_for('public.login') }}"
-                   class="saas-login">
+                <a href="{{ url_for('public.register') }}" class="text-decoration-none fw-semibold text-dark small">
+                    Đăng ký
+                </a>
+                <a href="{{ url_for('public.login', account_type='SAAS') }}" class="saas-login">
                     Đăng nhập
                 </a>
-
             {% endif %}
-
         </div>
-
     </div>
 </header>

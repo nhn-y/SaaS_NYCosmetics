@@ -1,0 +1,450 @@
+
+{% extends 'saas/base.html' %}
+
+{% block title %}Dashboard | NYSaaS{% endblock %}
+
+{% block extra_css %}
+<link rel="stylesheet"
+      href="{{ url_for('static', filename='css/nysaas.css') }}">
+{% endblock %}
+
+{% block content %}
+
+<div class="app-container">
+
+    <!-- SIDEBAR -->
+    <aside class="sidebar">
+
+        <a href="{{ url_for('nysaas.dashboard') }}"
+           class="btn btn-primary-active">
+            📊 Tổng quan
+        </a>
+
+        <a href="{{ url_for('nysaas.quan_ly_cua_hang') }}"
+           class="btn btn-primary">
+            🏪 Quản lý cửa hàng
+        </a>
+
+        <a href="{{ url_for('nysaas.lich_su_dang_ky') }}"
+           class="btn btn-primary">
+            📋 Lịch sử đăng ký
+        </a>
+
+        <a href="{{ url_for('public.home') }}"
+           class="btn btn-primary">
+            💎 Xem gói dịch vụ
+        </a>
+
+<!--        <a href="{{ url_for('public.home') }}"-->
+<!--           class="btn btn-primary">-->
+<!--            ⚙️ Tài khoản-->
+<!--        </a>-->
+    </aside>
+
+    <!-- MAIN CONTENT -->
+    <main class="main-content">
+
+        <!-- TIÊU ĐỀ -->
+        <div class="title">
+            <h2>
+                Xin chào, {{ tai_khoan.ho_ten }}!
+            </h2>
+        </div>
+
+        <p class="report-period">
+            Chào mừng bạn đến với khu vực quản lý tài khoản NYSaaS.
+            Theo dõi cửa hàng và các gói dịch vụ của bạn tại đây.
+        </p>
+
+        <!-- 1. THỐNG KÊ TỔNG QUAN -->
+        <h3 class="report-section-title">
+            📊 Thống kê tổng quan
+        </h3>
+
+        <div class="dashboard-cards">
+
+            <div class="dashboard-card">
+                <div class="card-title">Tổng cửa hàng</div>
+                <div class="card-value">{{ total_stores }}</div>
+            </div>
+
+            <div class="dashboard-card">
+                <div class="card-title">Cửa hàng đang hoạt động</div>
+                <div class="card-value success-text">
+                    {{ active_stores }}
+                </div>
+            </div>
+
+            <div class="dashboard-card">
+                <div class="card-title">Cửa hàng tạm ngưng</div>
+                <div class="card-value danger-text">
+                    {{ suspended_stores }}
+                </div>
+            </div>
+
+            <div class="dashboard-card">
+                <div class="card-title">Gói dịch vụ đang hoạt động</div>
+                <div class="card-value success-text">
+                    {{ active_subscriptions }}
+                </div>
+            </div>
+
+            <div class="dashboard-card">
+                <div class="card-title">Đăng ký đang chờ duyệt</div>
+                <div class="card-value warning-text">
+                    {{ pending_subscriptions }}
+                </div>
+            </div>
+
+            <div class="dashboard-card">
+                <div class="card-title">Gói sắp hết hạn (7 ngày)</div>
+                <div class="card-value warning-text">
+                    {{ expiring }}
+                </div>
+            </div>
+        </div>
+
+        <!-- 2. GÓI DỊCH VỤ HIỆN TẠI -->
+        <h3 class="report-section-title">
+            💎 Gói dịch vụ hiện tại
+        </h3>
+
+        <div class="dashboard-table-card">
+
+            {% if current_subscription %}
+
+                <div class="dashboard-table-header">
+                    <h4>
+                        {{ current_subscription.goi_dich_vu.ten_goi }}
+                    </h4>
+
+                    <a href="{{ url_for('nysaas.lich_su_dang_ky') }}"
+                       class="btn-action">
+                        Xem chi tiết
+                    </a>
+                </div>
+
+                <div style="padding: 20px;">
+
+                    <p>
+                        <strong>Giá đăng ký:</strong>
+                        {{ "{:,.0f}".format(
+                            current_subscription.gia_tai_thoi_diem_dang_ky or 0
+                        ) }} VNĐ
+                    </p>
+
+                    <p>
+                        <strong>Thời hạn:</strong>
+                        {{ current_subscription.thoi_han_ngay_tai_thoi_diem_dang_ky }}
+                        ngày
+                    </p>
+
+                    <p>
+                        <strong>Ngày bắt đầu:</strong>
+                        {{ current_subscription.ngay_bat_dau.strftime('%d/%m/%Y')
+                           if current_subscription.ngay_bat_dau else '—' }}
+                    </p>
+
+                    <p>
+                        <strong>Ngày hết hạn:</strong>
+                        {{ current_subscription.ngay_ket_thuc.strftime('%d/%m/%Y')
+                           if current_subscription.ngay_ket_thuc else '—' }}
+                    </p>
+
+                    <p>
+                        <strong>Trạng thái:</strong>
+                        <span class="success-text">
+                            Đang hoạt động
+                        </span>
+                    </p>
+
+                </div>
+
+            {% else %}
+
+                <div style="padding: 20px;">
+
+                    <p>
+                        Bạn hiện chưa có gói dịch vụ đang hoạt động.
+                    </p>
+
+                    <a href="{{ url_for('public.home') }}"
+                       class="btn-action">
+                        Xem các gói dịch vụ
+                    </a>
+
+                </div>
+
+            {% endif %}
+
+        </div>
+
+
+        <!-- 3. CỬA HÀNG CỦA TÔI -->
+        <h3 class="report-section-title">
+            🏪 Cửa hàng của tôi
+        </h3>
+
+        <div class="dashboard-table-card">
+
+            <div class="dashboard-table-header">
+
+                <h4>Danh sách cửa hàng gần đây</h4>
+
+                <div>
+                    <span>
+                        Tổng cộng: {{ total_stores }} cửa hàng
+                    </span>
+
+                    <a href="{{ url_for('nysaas.quan_ly_cua_hang') }}"
+                       class="btn-action">
+                        Quản lý cửa hàng
+                    </a>
+                </div>
+
+            </div>
+
+
+            <div class="table-responsive">
+
+                <table class="table">
+
+                    <thead>
+                        <tr>
+                            <th>STT</th>
+                            <th>Tên cửa hàng</th>
+                            <th>Đường dẫn</th>
+                            <th>Gói dịch vụ</th>
+                            <th>Ngày hết hạn</th>
+                            <th>Trạng thái</th>
+                        </tr>
+                    </thead>
+
+                    <tbody>
+
+                        {% for s in recent_stores %}
+
+                        {% set ns = namespace(goi=None) %}
+
+                        {% for d in s.dang_ky_dich_vus %}
+                            {% if d.trang_thai == 'ACTIVE'
+                                  and (not d.ngay_ket_thuc or d.ngay_ket_thuc >= now) %}
+                                {% if ns.goi is none
+                                      or (d.ngay_bat_dau and
+                                          (not ns.goi.ngay_bat_dau or
+                                           d.ngay_bat_dau > ns.goi.ngay_bat_dau)) %}
+                                    {% set ns.goi = d %}
+                                {% endif %}
+                            {% endif %}
+                        {% endfor %}
+
+                        <tr>
+
+                            <td>{{ loop.index }}</td>
+
+                            <td>
+                                {{ s.ten_cua_hang }}
+                            </td>
+
+                            <td>
+                                {{ s.slug }}
+                            </td>
+
+                            <td>
+                                {% if ns.goi %}
+                                    {{ ns.goi.goi_dich_vu.ten_goi }}
+                                {% else %}
+                                    <span class="text-muted">
+                                        Chưa có gói hoạt động
+                                    </span>
+                                {% endif %}
+                            </td>
+
+                            <td>
+                                {% if ns.goi and ns.goi.ngay_ket_thuc %}
+                                    {{ ns.goi.ngay_ket_thuc.strftime('%d/%m/%Y') }}
+                                {% elif ns.goi %}
+                                    Không giới hạn
+                                {% else %}
+                                    —
+                                {% endif %}
+                            </td>
+
+                            <td>
+
+                                {% if s.trang_thai == 'ACTIVE' %}
+
+                                    <span class="success-text">
+                                        Đang hoạt động
+                                    </span>
+
+                                {% elif s.trang_thai == 'SUSPENDED' %}
+
+                                    <span class="danger-text">
+                                        Tạm ngưng
+                                    </span>
+
+                                {% elif s.trang_thai == 'PENDING' %}
+
+                                    <span class="warning-text">
+                                        Chờ duyệt
+                                    </span>
+
+                                {% else %}
+
+                                    {{ s.trang_thai }}
+
+                                {% endif %}
+
+                            </td>
+
+                        </tr>
+
+                        {% else %}
+
+                        <tr>
+                            <td colspan="6" class="text-center">
+                                Bạn chưa tạo cửa hàng nào.
+                            </td>
+                        </tr>
+
+                        {% endfor %}
+
+                    </tbody>
+
+                </table>
+
+            </div>
+
+        </div>
+
+
+        <!-- 4. LỊCH SỬ ĐĂNG KÝ DỊCH VỤ -->
+        <h3 class="report-section-title">
+            📋 Lịch sử đăng ký dịch vụ
+        </h3>
+
+        <div class="dashboard-table-card">
+
+            <div class="dashboard-table-header">
+
+                <h4>Các gói dịch vụ đã đăng ký gần đây</h4>
+
+                <a href="{{ url_for('nysaas.lich_su_dang_ky') }}"
+                   class="btn-action">
+                    Lịch sử đăng ký
+                </a>
+
+            </div>
+
+
+            <div class="table-responsive">
+
+                <table class="table">
+
+                    <thead>
+                        <tr>
+                            <th>STT</th>
+                            <th>Gói dịch vụ</th>
+                            <th>Giá đăng ký</th>
+                            <th>Ngày đăng ký</th>
+                            <th>Ngày hết hạn</th>
+                            <th>Trạng thái</th>
+                        </tr>
+                    </thead>
+
+                    <tbody>
+
+                        {% for d in recent_subscriptions %}
+
+                        <tr>
+
+                            <td>{{ loop.index }}</td>
+
+                            <td>
+                                {{ d.goi_dich_vu.ten_goi }}
+                            </td>
+
+                            <td>
+                                {{ "{:,.0f}".format(
+                                    d.gia_tai_thoi_diem_dang_ky or 0
+                                ) }} VNĐ
+                            </td>
+
+                            <td>
+                                {{ d.created_at.strftime('%d/%m/%Y')
+                                   if d.created_at else '—' }}
+                            </td>
+
+                            <td>
+                                {{ d.ngay_ket_thuc.strftime('%d/%m/%Y')
+                                   if d.ngay_ket_thuc else '—' }}
+                            </td>
+
+                            <td>
+
+                                {% if d.trang_thai == 'ACTIVE' %}
+                                    <span class="success-text">
+                                        Đang hoạt động
+                                    </span>
+
+                                {% elif d.trang_thai == 'PENDING' %}
+                                    <span class="warning-text">
+                                        Chờ thanh toán
+                                    </span>
+
+                                {% elif d.trang_thai == 'EXPIRED' %}
+                                    <span class="danger-text">
+                                        Đã hết hạn
+                                    </span>
+
+                                {% elif d.trang_thai == 'FAILED' %}
+                                    <span class="danger-text">
+                                        Thất bại
+                                    </span>
+
+                                {% elif d.trang_thai == 'CANCELLED' %}
+                                    <span class="danger-text">
+                                        Đã hủy
+                                    </span>
+
+                                {% else %}
+                                    {{ d.trang_thai }}
+                                {% endif %}
+
+                            </td>
+
+                        </tr>
+
+                        {% else %}
+
+                        <tr>
+                            <td colspan="6" class="text-center">
+                                Bạn chưa có lịch sử đăng ký dịch vụ.
+                            </td>
+                        </tr>
+
+                        {% endfor %}
+
+                    </tbody>
+
+                </table>
+
+            </div>
+
+        </div>
+
+
+        <!-- FOOTER -->
+        <div class="report-period"
+             style="text-align: center; margin-top: 25px;">
+
+            © NYSaaS - Nền tảng quản lý cửa hàng mỹ phẩm
+
+        </div>
+
+    </main>
+
+</div>
+
+{% endblock %}

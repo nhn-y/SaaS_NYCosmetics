@@ -1,5 +1,5 @@
 import json
-from datetime import datetime, date
+from datetime import datetime, date, timedelta
 from pathlib import Path
 
 from werkzeug.security import generate_password_hash
@@ -17,7 +17,7 @@ from nycosmetics.models import (
     KhachHang,
     DanhMuc,
     ThuongHieu,
-    SanPham,
+    SanPham, ThanhToan, DangKyDichVu,
 )
 
 # ============================================================
@@ -203,6 +203,89 @@ def create_service_packages():
     db.session.flush()
     print("Đã khởi tạo dữ liệu mẫu cho bảng goi_dich_vu")
 
+
+# ============================================================
+# TẠO ĐĂNG KÝ GÓI DỊCH VỤ MẪU CHO CỬA HÀNG
+# ============================================================
+
+def create_sample_subscription(account, store):
+
+    # Chọn gói Pro làm gói đăng ký mẫu
+    package = GoiDichVu.query.filter_by(
+        ten_goi="Gói Chuyên Nghiệp (Pro)",
+        trang_thai="ACTIVE"
+    ).first()
+
+    if not package:
+        raise Exception("Không tìm thấy gói dịch vụ Pro!")
+
+    # Mã giao dịch cố định để tránh tạo dữ liệu trùng khi chạy lại
+    transaction_code = "DEMO-NYCOSMETICS-PRO-001"
+
+    # Kiểm tra thanh toán mẫu đã tồn tại chưa
+    existing_payment = ThanhToan.query.filter_by(
+        ma_giao_dich=transaction_code
+    ).first()
+
+    if existing_payment:
+        print("Đăng ký gói dịch vụ mẫu đã tồn tại!")
+        return existing_payment.dang_ky_dich_vu
+
+    now = datetime.utcnow()
+
+    # Tìm đăng ký ACTIVE đã có của cửa hàng với gói Pro
+    subscription = DangKyDichVu.query.filter_by(
+        tai_khoan_saas_id=account.id,
+        cua_hang_id=store.id,
+        goi_dich_vu_id=package.id,
+        trang_thai="ACTIVE"
+    ).first()
+
+    # Nếu chưa có thì tạo đăng ký mới
+    if not subscription:
+
+        subscription = DangKyDichVu(
+            tai_khoan_saas_id=account.id,
+            cua_hang_id=store.id,
+            goi_dich_vu_id=package.id,
+
+            # Lưu thông tin gói tại thời điểm đăng ký
+            gia_tai_thoi_diem_dang_ky=package.gia,
+            thoi_han_ngay_tai_thoi_diem_dang_ky=package.thoi_han_ngay,
+
+            ngay_bat_dau=now,
+            ngay_ket_thuc=now + timedelta(
+                days=package.thoi_han_ngay
+            ),
+
+            trang_thai="ACTIVE",
+            ly_do_ket_thuc=None
+        )
+
+        db.session.add(subscription)
+        db.session.flush()
+
+        print("Đã tạo đăng ký gói Pro cho cửa hàng NYCosmetics")
+
+    # Tạo thanh toán mẫu tương ứng
+    payment = ThanhToan(
+        dang_ky_id=subscription.id,
+        ma_giao_dich=transaction_code,
+        ma_giao_dich_cong_thanh_toan=None,
+        so_tien=subscription.gia_tai_thoi_diem_dang_ky,
+        don_vi_tien_te="VND",
+        phuong_thuc="BANK_TRANSFER",
+        trang_thai="SUCCESS",
+        ngay_thanh_toan=now,
+        du_lieu_cong_thanh_toan=None
+    )
+
+    db.session.add(payment)
+    db.session.flush()
+
+    print("Đã tạo thanh toán mẫu thành công!")
+
+    return subscription
 
 # ============================================================
 # TẠO ADMIN CỬA HÀNG
@@ -489,25 +572,30 @@ if __name__ == "__main__":
         print("BẮT ĐẦU TẠO BẢNG VÀ IMPORT DỮ LIỆU MẪU")
 
         try:
-            # db.create_all()
-            # check_database_tables()
+            db.create_all()
+            check_database_tables()
 
             # Tạo tài khoản quản trị viên nền tảng NYSaaS
             create_platform_admin()
+
             create_service_packages()
-            # # Tạo tài khoản SaaS và cửa hàng
-            # account = create_saas_account()
-            # store = create_store(account)
-            #
-            # # Tạo tài khoản người dùng thuộc cửa hàng
-            # create_admin(store.id)
-            # create_nhan_vien(store.id)
-            # create_khach_hang(store.id)
-            #
-            # # Import dữ liệu cửa hàng
-            # import_categories(store.id)
-            # import_brands(store.id)
-            # import_products(store.id)
+
+            # Tạo tài khoản SaaS và cửa hàng
+            account = create_saas_account()
+            store = create_store(account)
+
+            # Tạo đăng ký gói dịch vụ mẫu cho cửa hàng
+            create_sample_subscription(account, store)
+
+            # Tạo tài khoản người dùng thuộc cửa hàng
+            create_admin(store.id)
+            create_nhan_vien(store.id)
+            create_khach_hang(store.id)
+
+            # Import dữ liệu cửa hàng
+            import_categories(store.id)
+            import_brands(store.id)
+            import_products(store.id)
 
             db.session.commit()
 

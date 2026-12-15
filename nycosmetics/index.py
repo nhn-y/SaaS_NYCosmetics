@@ -26,15 +26,17 @@ def register_routes(app):
             return app.route(prefixed_rule, **options)(view_func)
         return decorator
 
+
     @app.url_value_preprocessor
     def resolve_store_slug(endpoint, values):
+        # Lấy slug từ URL, ví dụ thucpham888.
         store_slug = (values or {}).pop("store_slug", None)
         if not store_slug:
             g.cua_hang_id = None
             g.cua_hang = None
             return
         store = dao.get_store_by_slug(store_slug)
-        # Chi phuc vu cua hang da kich hoat hoac het han o che do chi-doc.
+
         if not store or store.trang_thai not in ("ACTIVE", "READ_ONLY"):
             abort(404)
         g.cua_hang = store
@@ -75,6 +77,18 @@ def register_routes(app):
 
         if values is not None and "store_slug" not in values:
             values["store_slug"] = store.slug
+
+    @app.context_processor
+    def inject_store_theme():
+        cua_hang = getattr(g, "cua_hang", None)
+
+        cau_hinh = None
+        if cua_hang:
+            cau_hinh = cua_hang.cau_hinh_giao_dien
+
+        return {
+            "cau_hinh_giao_dien": cau_hinh
+        }
 
     # TRANG CHỦ CỬA HÀNG
     @tenant_route("/")

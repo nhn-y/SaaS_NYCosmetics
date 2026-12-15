@@ -1,0 +1,423 @@
+
+{% extends "saas/base.html" %}
+
+{% block title %}Tạo cửa hàng mới{% endblock %}
+
+{% block content %}
+<div class="container py-4">
+
+    <div class="mb-4">
+        <h2 class="fw-bold">Tạo cửa hàng mới</h2>
+        <p class="text-muted">
+            Nhập thông tin và thiết lập giao diện cho cửa hàng của bạn.
+        </p>
+    </div>
+
+    {% with messages = get_flashed_messages(with_categories=true) %}
+        {% if messages %}
+            {% for category, message in messages %}
+                <div class="alert alert-{{ category }} alert-dismissible fade show">
+                    {{ message }}
+                    <button type="button" class="btn-close"
+                            data-bs-dismiss="alert"></button>
+                </div>
+            {% endfor %}
+        {% endif %}
+    {% endwith %}
+
+    <form method="POST"
+          action="{{ url_for('nysaas.create_store') }}"
+          enctype="multipart/form-data">
+
+        <!-- THÔNG TIN CỬA HÀNG -->
+        <div class="card shadow-sm mb-4">
+            <div class="card-header bg-white py-3">
+                <h5 class="mb-0 fw-bold">
+                    <i class="bi bi-shop me-2"></i>
+                    Thông tin cửa hàng
+                </h5>
+            </div>
+
+            <div class="card-body">
+                <div class="row g-3">
+
+                    <div class="col-md-6">
+                        <label class="form-label">
+                            Tên cửa hàng <span class="text-danger">*</span>
+                        </label>
+                        <input type="text"
+                               class="form-control"
+                               name="ten_cua_hang"
+                               value="{{ request.form.get('ten_cua_hang', '') }}"
+                               maxlength="150"
+                               placeholder="Ví dụ: NYCosmetics"
+                               required>
+                    </div>
+
+                    <div class="col-md-6">
+                        <label class="form-label">
+                            Đường dẫn cửa hàng (Slug)
+                        </label>
+                        <input type="text"
+                               class="form-control"
+                               name="slug"
+                               value="{{ request.form.get('slug', '') }}"
+                               maxlength="100"
+                               placeholder="nycosmetics">
+                        <small class="text-muted">
+                            Chỉ sử dụng chữ thường, số và dấu gạch ngang.
+                        </small>
+                    </div>
+
+                    <div class="col-md-6">
+                        <label class="form-label">
+                            Email cửa hàng <span class="text-danger">*</span>
+                        </label>
+                        <input type="email"
+                               class="form-control"
+                               name="email"
+                               value="{{ request.form.get('email', '') }}"
+                               maxlength="150"
+                               placeholder="example@gmail.com"
+                               required>
+                    </div>
+
+                    <div class="col-md-6">
+                        <label class="form-label">
+                            Số điện thoại <span class="text-danger">*</span>
+                        </label>
+                        <input type="tel"
+                               class="form-control"
+                               name="so_dien_thoai"
+                               value="{{ request.form.get('so_dien_thoai', '') }}"
+                               maxlength="10"
+                               pattern="0[0-9]{9}"
+                               placeholder="0912345678"
+                               required>
+                        <small class="text-muted">
+                            Số điện thoại Việt Nam gồm đúng 10 chữ số.
+                        </small>
+                    </div>
+
+                    <div class="col-12">
+                        <label class="form-label">Địa chỉ cửa hàng</label>
+                        <textarea class="form-control"
+                                  name="dia_chi"
+                                  rows="2"
+                                  maxlength="255"
+                                  placeholder="Nhập địa chỉ cửa hàng">{{ request.form.get('dia_chi', '') }}</textarea>
+                    </div>
+
+                </div>
+            </div>
+        </div>
+
+
+        <!-- CẤU HÌNH GIAO DIỆN -->
+        <div class="card shadow-sm mb-4">
+            <div class="card-header bg-white py-3">
+                <h5 class="mb-0 fw-bold">
+                    <i class="bi bi-palette me-2"></i>
+                    Cấu hình giao diện
+                </h5>
+                <small class="text-muted">
+                    Thiết lập nhận diện thương hiệu cho cửa hàng.
+                </small>
+            </div>
+
+            <div class="card-body">
+
+                <div class="row g-3">
+
+                    <!-- Tên thương hiệu -->
+                    <div class="col-md-6">
+                        <label class="form-label">Tên thương hiệu</label>
+                        <input type="text"
+                               class="form-control"
+                               name="ten_thuong_hieu"
+                               value="{{ request.form.get('ten_thuong_hieu', '') }}"
+                               maxlength="150"
+                               placeholder="Tên hiển thị trên website">
+                    </div>
+
+                    <!-- Font chữ -->
+                    <div class="col-md-6">
+                        <label class="form-label">Font chữ</label>
+                        <select class="form-select" name="font_chu">
+                            {% set selected_font = request.form.get('font_chu', 'Roboto') %}
+                            {% for font in ['Roboto', 'Arial', 'Open Sans', 'Lato', 'Montserrat'] %}
+                                <option value="{{ font }}"
+                                    {% if selected_font == font %}selected{% endif %}>
+                                    {{ font }}
+                                </option>
+                            {% endfor %}
+                        </select>
+                    </div>
+
+                    <!-- LOGO -->
+                    <div class="col-md-6">
+                        <label class="form-label fw-semibold">
+                            Logo cửa hàng
+                        </label>
+
+                        <input type="file"
+                               class="form-control"
+                               name="logo"
+                               id="logo"
+                               accept=".png,.jpg,.jpeg,.webp">
+
+                        <small class="text-muted">
+                            PNG, JPG, JPEG hoặc WEBP.
+                        </small>
+
+                        <div class="image-preview mt-3" id="logo-preview">
+                            <span class="text-muted">Chưa chọn logo</span>
+                        </div>
+                    </div>
+
+                    <!-- FAVICON -->
+                    <div class="col-md-6">
+                        <label class="form-label fw-semibold">
+                            Favicon
+                        </label>
+
+                        <input type="file"
+                               class="form-control"
+                               name="favicon"
+                               id="favicon"
+                               accept=".png,.jpg,.jpeg,.webp,.ico">
+
+                        <small class="text-muted">
+                            Biểu tượng hiển thị trên tab trình duyệt.
+                        </small>
+
+                        <div class="image-preview mt-3" id="favicon-preview">
+                            <span class="text-muted">Chưa chọn favicon</span>
+                        </div>
+                    </div>
+
+                    <!-- MÀU CHỦ ĐẠO -->
+                    <div class="col-md-6">
+                        <label class="form-label fw-semibold">
+                            Màu chủ đạo
+                        </label>
+
+                        <div class="d-flex align-items-center gap-3">
+                            <input type="color"
+                                   class="form-control form-control-color"
+                                   name="mau_chu_dao"
+                                   value="{{ request.form.get('mau_chu_dao', '#2E7D32') }}"
+                                   title="Chọn màu chủ đạo">
+
+                            <span class="text-muted">
+                                Màu chính của cửa hàng.
+                            </span>
+                        </div>
+                    </div>
+
+                    <!-- MÀU PHỤ -->
+                    <div class="col-md-6">
+                        <label class="form-label fw-semibold">
+                            Màu phụ
+                        </label>
+
+                        <div class="d-flex align-items-center gap-3">
+                            <input type="color"
+                                   class="form-control form-control-color"
+                                   name="mau_phu"
+                                   value="{{ request.form.get('mau_phu', '#FFFFFF') }}"
+                                   title="Chọn màu phụ">
+
+                            <span class="text-muted">
+                                Màu nền hoặc màu bổ trợ.
+                            </span>
+                        </div>
+                    </div>
+
+                    <!-- BANNER -->
+                    <div class="col-12">
+                        <label class="form-label fw-semibold">
+                            Banner cửa hàng
+                        </label>
+
+                        <input type="file"
+                               class="form-control"
+                               name="banner"
+                               id="banner"
+                               accept=".png,.jpg,.jpeg,.webp">
+
+                        <small class="text-muted">
+                            Nên sử dụng ảnh ngang có độ phân giải cao.
+                        </small>
+
+                        <div class="image-preview mt-3"
+                             id="banner-preview">
+                            <span class="text-muted">Chưa chọn banner</span>
+                        </div>
+                    </div>
+
+                    <!-- MÔ TẢ -->
+                    <div class="col-12">
+                        <label class="form-label fw-semibold">
+                            Mô tả thương hiệu
+                        </label>
+
+                        <textarea class="form-control"
+                                  name="mo_ta"
+                                  rows="4"
+                                  placeholder="Giới thiệu về cửa hàng và thương hiệu...">{{ request.form.get('mo_ta', '') }}</textarea>
+                    </div>
+
+                </div>
+            </div>
+        </div>
+
+
+        <!-- THÔNG TIN GÓI DỊCH VỤ -->
+        <div class="card shadow-sm mb-4">
+            <div class="card-header bg-white py-3">
+                <h5 class="mb-0 fw-bold">
+                    <i class="bi bi-box-seam me-2"></i>
+                    Gói dịch vụ đang sử dụng
+                </h5>
+            </div>
+
+            <div class="card-body">
+                <div class="row g-3">
+                    <div class="col-md-4">
+                        <small class="text-muted">Tên gói</small>
+                        <div class="fw-semibold">
+                            {{ dang_ky.goi_dich_vu.ten_goi }}
+                        </div>
+                    </div>
+
+                    <div class="col-md-4">
+                        <small class="text-muted">Ngày bắt đầu</small>
+                        <div class="fw-semibold">
+                            {{ dang_ky.ngay_bat_dau.strftime('%d/%m/%Y') }}
+                        </div>
+                    </div>
+
+                    <div class="col-md-4">
+                        <small class="text-muted">Ngày hết hạn</small>
+                        <div class="fw-semibold">
+                            {{ dang_ky.ngay_ket_thuc.strftime('%d/%m/%Y') }}
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+
+        <!-- BUTTON -->
+        <div class="d-flex justify-content-end gap-2 mb-4">
+            <a href="{{ url_for('nysaas.dashboard') }}"
+               class="btn btn-outline-secondary">
+                Hủy
+            </a>
+
+            <button type="submit" class="btn btn-primary px-4">
+                <i class="bi bi-check-circle me-1"></i>
+                Tạo cửa hàng
+            </button>
+        </div>
+
+    </form>
+</div>
+
+
+<style>
+.image-preview {
+    min-height: 110px;
+    border: 1px dashed #ced4da;
+    border-radius: 8px;
+    padding: 12px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+    background: #f8f9fa;
+}
+
+.image-preview img {
+    max-width: 100%;
+    max-height: 180px;
+    object-fit: contain;
+}
+
+#banner-preview img {
+    max-height: 240px;
+    width: 100%;
+    object-fit: cover;
+}
+
+#favicon-preview img {
+    width: 64px;
+    height: 64px;
+    object-fit: contain;
+}
+</style>
+
+<script>
+function previewImage(inputId, previewId) {
+    const input = document.getElementById(inputId);
+    const preview = document.getElementById(previewId);
+
+    if (!input || !preview) return;
+
+    input.addEventListener("change", function () {
+        preview.innerHTML = "";
+
+        const file = this.files[0];
+
+        if (!file) {
+            preview.innerHTML =
+                '<span class="text-muted">Chưa chọn ảnh</span>';
+            return;
+        }
+
+        // Kiểm tra định dạng file
+        const allowedExtensions = [
+            "png", "jpg", "jpeg", "webp", "ico"
+        ];
+
+        const extension = file.name.split(".").pop().toLowerCase();
+
+        if (!allowedExtensions.includes(extension)) {
+            alert("Vui lòng chọn file ảnh PNG, JPG, JPEG, WEBP hoặc ICO!");
+            this.value = "";
+            preview.innerHTML =
+                '<span class="text-muted">Chưa chọn ảnh</span>';
+            return;
+        }
+
+        // Kiểm tra dung lượng tối đa 5MB
+        if (file.size > 5 * 1024 * 1024) {
+            alert("Dung lượng ảnh không được vượt quá 5MB!");
+            this.value = "";
+            preview.innerHTML =
+                '<span class="text-muted">Chưa chọn ảnh</span>';
+            return;
+        }
+
+        // Hiển thị ảnh xem trước
+        const image = document.createElement("img");
+        const objectUrl = URL.createObjectURL(file);
+
+        image.src = objectUrl;
+
+        image.onload = function () {
+            URL.revokeObjectURL(objectUrl);
+        };
+
+        preview.appendChild(image);
+    });
+}
+
+// Kết nối 3 input ảnh
+previewImage("logo", "logo-preview");
+previewImage("favicon", "favicon-preview");
+previewImage("banner", "banner-preview");
+</script>
+
+{% endblock %}
