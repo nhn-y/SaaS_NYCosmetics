@@ -39,24 +39,46 @@
             <div>
                 <h3 class="fw-bold">Quản lý cửa hàng</h3>
                 <p class="text-muted mb-0">
-                    Quản lý các cửa hàng đang có gói dịch vụ còn hiệu lực.
+                    Quản lý các cửa hàng đã đăng ký gói dịch vụ
                 </p>
             </div>
         </div>
 
-        <!-- TÌM KIẾM -->
+        <!-- TÌM KIẾM VÀ LỌC -->
         <div class="card shadow-sm border-0 mb-4">
             <div class="card-body">
+
                 <form method="GET"
                       action="{{ url_for('nysaas.quan_ly_cua_hang') }}"
                       class="row g-2">
 
-                    <div class="col-md-10">
+                    <div class="col-md-6">
                         <input type="text"
                                name="q"
                                class="form-control"
                                placeholder="Nhập tên cửa hàng cần tìm..."
                                value="{{ q }}">
+                    </div>
+
+                    <div class="col-md-4">
+                        <select name="status" class="form-select">
+                            <option value="">Tất cả trạng thái</option>
+
+                            <option value="ACTIVE"
+                                {% if status_filter == "ACTIVE" %}selected{% endif %}>
+                                Hoạt động
+                            </option>
+
+                            <option value="READ_ONLY"
+                                {% if status_filter == "READ_ONLY" %}selected{% endif %}>
+                                Hết hạn gói dịch vụ
+                            </option>
+
+                            <option value="CLOSED"
+                                {% if status_filter == "CLOSED" %}selected{% endif %}>
+                                Đóng cửa
+                            </option>
+                        </select>
                     </div>
 
                     <div class="col-md-2">
@@ -67,7 +89,12 @@
                         </button>
                     </div>
 
+                    <input type="hidden"
+                           name="plan_filter"
+                           value="{{ plan_filter }}">
+
                 </form>
+
             </div>
         </div>
 
@@ -82,6 +109,35 @@
             </div>
 
             <div class="card-body">
+                <!-- LỌC GÓI DỊCH VỤ -->
+                <div class="order-tabs mb-3">
+
+                    <a href="{{ url_for(
+                        'nysaas.quan_ly_cua_hang',
+                        q=q,
+                        status=status_filter,
+                        plan_filter='ALL'
+                    ) }}"
+                       class="order-tab {% if plan_filter == 'ALL' %}active{% endif %}">
+
+                        Tất cả cửa hàng
+
+                    </a>
+
+                    <a href="{{ url_for(
+                        'nysaas.quan_ly_cua_hang',
+                        q=q,
+                        status=status_filter,
+                        plan_filter='EXPIRING'
+                    ) }}"
+                       class="order-tab {% if plan_filter == 'EXPIRING' %}active{% endif %}">
+
+                        <i class="fa-solid fa-clock text-warning me-1"></i>
+                        Cửa hàng sắp hết hạn gói dịch vụ
+
+                    </a>
+
+                </div>
 
                 <div class="table-responsive">
 
@@ -128,13 +184,19 @@
                                 </td>
 
                                 <td>
-                                    <span class="badge bg-primary">
-                                        {{ subscription.goi_dich_vu.ten_goi }}
-                                    </span>
+                                    {% if subscription %}
+                                        <span class="badge bg-primary">
+                                            {{ subscription.goi_dich_vu.ten_goi }}
+                                        </span>
+                                    {% else %}
+                                        <span class="badge bg-danger">
+                                            Chưa có gói / Đã hết hạn
+                                        </span>
+                                    {% endif %}
                                 </td>
 
                                 <td>
-                                    {% if subscription.ngay_ket_thuc %}
+                                    {% if subscription and subscription.ngay_ket_thuc %}
                                         {{ subscription.ngay_ket_thuc.strftime('%d/%m/%Y') }}
                                     {% else %}
                                         Không giới hạn
@@ -145,7 +207,7 @@
                                     {% if store.trang_thai == 'ACTIVE' %}
                                         <span class="badge bg-success">Hoạt động</span>
                                     {% elif store.trang_thai == 'READ_ONLY' %}
-                                        <span class="badge bg-warning text-dark">Chỉ đọc</span>
+                                        <span class="badge bg-warning text-dark">Hết hạn gói dịch vụ</span>
                                     {% elif store.trang_thai == 'CLOSED' %}
                                         <span class="badge bg-secondary">Đã đóng</span>
                                     {% else %}
@@ -156,30 +218,79 @@
                                 </td>
 
                                 <td>
-                                    <div class="d-flex justify-content-center gap-2">
+                                    <div class="d-flex justify-content-center gap-2 flex-wrap">
 
                                         <!-- TẠO ADMIN -->
-                                        <a href="{{ url_for(
-                                            'nysaas.tao_admin_cua_hang',
-                                            store_id=store.id
-                                        ) }}"
-                                           class="btn btn-sm btn-outline-primary"
-                                           title="Tạo tài khoản Admin">
-                                            <i class="fa-solid fa-user-plus"></i>
-                                            Tạo tài khoản Admin
-                                        </a>
+                                        {% if store.id not in stores_with_admin %}
+                                            <a href="{{ url_for(
+                                                'nysaas.tao_admin_cua_hang',
+                                                store_id=store.id
+                                            ) }}"
+                                               class="btn btn-sm btn-outline-primary">
+                                                <i class="fa-solid fa-user-plus"></i>
+                                                Tạo tài khoản Admin
+                                            </a>
+                                        {% endif %}
 
                                         <!-- XEM CỬA HÀNG -->
                                         <a href="{{ url_for(
-                                            'index',
-                                            store_slug=store.slug
+                                            'user_login',
+                                            store_slug=store.slug,
+                                            force_login=1
                                         ) }}"
                                            target="_blank"
-                                           class="btn btn-sm btn-outline-success"
-                                           title="Xem cửa hàng">
+                                           class="btn btn-sm btn-outline-success">
+
                                             <i class="fa-solid fa-store"></i>
                                             Xem cửa hàng
+
                                         </a>
+
+                                        <!-- MUA GÓI MỚI -->
+                                        <a href="{{ url_for(
+                                            'nysaas.mua_goi_cho_cua_hang',
+                                            store_id=store.id
+                                        ) }}"
+                                           class="btn btn-sm btn-outline-primary">
+
+                                            <i class="fa-solid fa-cart-shopping"></i>
+                                            Mua gói mới
+
+                                        </a>
+
+                                        <!-- ĐÓNG CỬA / MỞ LẠI -->
+                                        <form method="POST"
+                                              action="{{ url_for(
+                                                  'nysaas.doi_trang_thai_cua_hang',
+                                                  store_id=store.id
+                                              ) }}"
+                                              onsubmit="return confirm(
+                                                  '{% if store.trang_thai == 'CLOSED' %}Bạn có chắc muốn mở lại cửa hàng này?{% else %}Bạn có chắc muốn đóng cửa hàng này?{% endif %}'
+                                              );">
+
+                                            {% if store.trang_thai == 'CLOSED' %}
+
+                                                <button type="submit"
+                                                        class="btn btn-sm btn-success">
+
+                                                    <i class="fa-solid fa-lock-open"></i>
+                                                    Mở lại
+
+                                                </button>
+
+                                            {% else %}
+
+                                                <button type="submit"
+                                                        class="btn btn-sm btn-outline-danger">
+
+                                                    <i class="fa-solid fa-store-slash"></i>
+                                                    Đóng cửa
+
+                                                </button>
+
+                                            {% endif %}
+
+                                        </form>
 
                                     </div>
                                 </td>
@@ -190,7 +301,7 @@
                             <tr>
                                 <td colspan="7"
                                     class="text-center text-muted py-4">
-                                    Không tìm thấy cửa hàng nào có gói dịch vụ còn hiệu lực.
+                                    Không tìm thấy cửa hàng phù hợp.
                                 </td>
                             </tr>
 
@@ -212,7 +323,7 @@
                         <li class="page-item">
                             <a class="page-link"
                                href="{{ url_for(
-                                   'platform_admin.quan_ly_cua_hang',
+                                   'nysaas.quan_ly_cua_hang',
                                    page=pagination.prev_num,
                                    q=q
                                ) }}">
@@ -226,7 +337,7 @@
                                 <li class="page-item {% if p == pagination.page %}active{% endif %}">
                                     <a class="page-link"
                                        href="{{ url_for(
-                                           'platform_admin.quan_ly_cua_hang',
+                                           'nysaas.quan_ly_cua_hang',
                                            page=p,
                                            q=q
                                        ) }}">
@@ -244,7 +355,7 @@
                         <li class="page-item">
                             <a class="page-link"
                                href="{{ url_for(
-                                   'platform_admin.quan_ly_cua_hang',
+                                   'nysaas.quan_ly_cua_hang',
                                    page=pagination.next_num,
                                    q=q
                                ) }}">

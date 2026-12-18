@@ -56,6 +56,46 @@
             Theo dõi cửa hàng và các gói dịch vụ của bạn tại đây.
         </p>
 
+        <!-- CẢNH BÁO GÓI DỊCH VỤ SẮP HẾT HẠN -->
+        {% if expiring_store_subscriptions %}
+        <div class="alert alert-warning shadow-sm mb-4">
+
+            <h6 class="fw-bold mb-3">
+                <i class="fa-solid fa-triangle-exclamation me-2"></i>
+                Cảnh báo gói dịch vụ sắp hết hạn
+            </h6>
+
+            {% for dang_ky in expiring_store_subscriptions %}
+
+            <div class="mb-2">
+                Gói dịch vụ của cửa hàng
+
+                <strong>
+                    {{ dang_ky.cua_hang.ten_cua_hang }}
+                </strong>
+
+                sẽ hết hạn vào ngày
+
+                <strong>
+                    {{ dang_ky.ngay_ket_thuc.strftime('%d/%m/%Y') }}
+                </strong>.
+
+                <a href="{{ url_for(
+                    'nysaas.mua_goi_cho_cua_hang',
+                    store_id=dang_ky.cua_hang_id
+                ) }}"
+                   class="alert-link fw-bold">
+
+                    Đăng ký gói mới ngay!
+
+                </a>
+            </div>
+
+            {% endfor %}
+
+        </div>
+        {% endif %}
+
         <!-- 1. THỐNG KÊ TỔNG QUAN -->
         <h3 class="report-section-title">
             📊 Thống kê tổng quan
@@ -431,15 +471,6 @@
                 </table>
 
             </div>
-
-        </div>
-
-
-        <!-- FOOTER -->
-        <div class="report-period"
-             style="text-align: center; margin-top: 25px;">
-
-            © NYSaaS - Nền tảng quản lý cửa hàng mỹ phẩm
 
         </div>
 

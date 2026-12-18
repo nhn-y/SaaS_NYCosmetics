@@ -22,7 +22,7 @@ from werkzeug.utils import secure_filename
 from nycosmetics import db, dao
 from nycosmetics.models import (
     AdminNYSaaS, TaiKhoanSaaS, CuaHang, GoiDichVu,
-    DangKyDichVu, ThanhToan, CauHinhGiaoDien
+    DangKyDichVu, ThanhToan, CauHinhGiaoDien, Admin
 )
 
 # Khu vực 1: Trang chủ, đăng nhập, đăng ký và chọn gói dịch vụ
@@ -603,20 +603,35 @@ def dashboard():
         ten_goi = dang_ky.goi_dich_vu.ten_goi
 
         if dang_ky.trang_thai == "ACTIVE":
-            link_tao_cua_hang = url_for("nysaas.create_store")
 
-            flash(
-                Markup(
+            # TRƯỜNG HỢP 1: Đăng ký gói lần đầu, chưa có cửa hàng
+            if dang_ky.cua_hang_id is None:
+
+                link_tiep_theo = url_for("nysaas.create_store")
+
+                noi_dung = (
                     f"{ten_goi} của bạn đã được kích hoạt thành công. "
-                    f'<a href="{link_tao_cua_hang}" '
+                    f'<a href="{link_tiep_theo}" '
                     f'class="alert-link fw-bold">'
                     "Hãy tạo cửa hàng của bạn ngay!"
                     "</a>"
-                ),
-                "success"
-            )
+                )
+
+            # TRƯỜNG HỢP 2: Mua gói mới cho cửa hàng hiện có
+            else:
+                link_tiep_theo = url_for("nysaas.quan_ly_cua_hang")
+                noi_dung = (
+                    f"{ten_goi} đã được kích hoạt thành công cho cửa hàng của bạn. "
+                    f'<a href="{link_tiep_theo}" '
+                    f'class="alert-link fw-bold">'
+                    "Tiếp tục quản lý cửa hàng ngay!"
+                    "</a>"
+                )
+
+            flash(Markup(noi_dung), "success")
 
         elif dang_ky.trang_thai == "FAILED":
+
             flash(
                 f"Bạn chưa thanh toán gói {ten_goi}. "
                 "Gói dịch vụ đã bị hủy.",
@@ -673,6 +688,38 @@ def dashboard():
         and now <= d.ngay_ket_thuc <= seven_days_later
     )
 
+    # 6.1. Lấy danh sách cửa hàng có gói sắp hết hạn
+    expiring_store_subscriptions = (
+        DangKyDichVu.query
+        .join(
+            CuaHang,
+            DangKyDichVu.cua_hang_id == CuaHang.id
+        )
+        .filter(
+            DangKyDichVu.tai_khoan_saas_id == saas_id,
+            DangKyDichVu.cua_hang_id.isnot(None),
+            DangKyDichVu.trang_thai == "ACTIVE",
+            DangKyDichVu.ngay_bat_dau <= now,
+            DangKyDichVu.ngay_ket_thuc > now,
+            DangKyDichVu.ngay_ket_thuc <= seven_days_later
+        )
+        .order_by(
+            DangKyDichVu.ngay_ket_thuc.asc()
+        )
+        .all()
+    )
+
+    # Tránh thông báo trùng cửa hàng nếu dữ liệu cũ có nhiều đăng ký ACTIVE
+    expiring_by_store = {}
+
+    for dang_ky in expiring_store_subscriptions:
+        if dang_ky.cua_hang_id not in expiring_by_store:
+            expiring_by_store[dang_ky.cua_hang_id] = dang_ky
+
+    expiring_store_subscriptions = list(
+        expiring_by_store.values()
+    )
+
     # 7. Lấy gói dịch vụ đang hoạt động
     current_subscription = next(
         (
@@ -690,6 +737,7 @@ def dashboard():
 
         tai_khoan=tai_khoan,
         now=now,
+        expiring_store_subscriptions=expiring_store_subscriptions,
 
         total_stores=total_stores,
         active_stores=active_stores,
@@ -1009,72 +1057,229 @@ def create_store():
 @nysaas_bp.route("/store-management")
 @saas_required
 def quan_ly_cua_hang():
+
+    saas_id = session.get("saas_account_id")
+
     keyword = (request.args.get("q") or "").strip()
+    status_filter = request.args.get("status", "")
+    plan_filter = request.args.get("plan_filter", "ALL")
     page = request.args.get("page", 1, type=int)
 
     now = datetime.utcnow()
+    seven_days_later = now + timedelta(days=7)
 
-    # Tìm đăng ký ACTIVE mới nhất của từng cửa hàng
-    latest_subscription = (
-        db.session.query(
-            DangKyDichVu.cua_hang_id.label("store_id"),
-            func.max(DangKyDichVu.id).label("subscription_id")
-        )
-        .filter(
-            DangKyDichVu.cua_hang_id.isnot(None),
-            DangKyDichVu.trang_thai == "ACTIVE",
-            DangKyDichVu.ngay_bat_dau <= now,
-            DangKyDichVu.ngay_ket_thuc > now
-        )
-        .group_by(DangKyDichVu.cua_hang_id)
-        .subquery()
-    )
+    try:
+        # =====================================================
+        # 1. LẤY TẤT CẢ CỬA HÀNG THUỘC TÀI KHOẢN SaaS
+        # =====================================================
 
-    # Lấy cửa hàng có gói dịch vụ còn hiệu lực
-    query = (
-        db.session.query(CuaHang, DangKyDichVu)
-        .join(
-            latest_subscription,
-            CuaHang.id == latest_subscription.c.store_id
-        )
-        .join(
-            DangKyDichVu,
-            DangKyDichVu.id == latest_subscription.c.subscription_id
-        )
-        .join(
-            TaiKhoanSaaS,
-            CuaHang.tai_khoan_saas_id == TaiKhoanSaaS.id
-        )
-        .join(
-            GoiDichVu,
-            DangKyDichVu.goi_dich_vu_id == GoiDichVu.id
-        )
-    )
+        cua_hangs = CuaHang.query.filter_by(
+            tai_khoan_saas_id=saas_id
+        ).all()
 
-    # Tìm kiếm theo tên cửa hàng
-    if keyword:
-        query = query.filter(
-            CuaHang.ten_cua_hang.ilike(f"%{keyword}%")
+        store_ids = [store.id for store in cua_hangs]
+
+        # =====================================================
+        # 2. ĐÁNH DẤU CÁC ĐĂNG KÝ ĐÃ HẾT HẠN
+        # =====================================================
+
+        if store_ids:
+            DangKyDichVu.query.filter(
+                DangKyDichVu.cua_hang_id.in_(store_ids),
+                DangKyDichVu.trang_thai == "ACTIVE",
+                DangKyDichVu.ngay_ket_thuc.isnot(None),
+                DangKyDichVu.ngay_ket_thuc <= now
+            ).update(
+                {"trang_thai": "EXPIRED"},
+                synchronize_session=False
+            )
+
+        # =====================================================
+        # 3. LẤY CÁC GÓI ACTIVE CÒN HIỆU LỰC
+        # =====================================================
+
+        active_subscriptions = []
+
+        if store_ids:
+            active_subscriptions = (
+                DangKyDichVu.query
+                .filter(
+                    DangKyDichVu.cua_hang_id.in_(store_ids),
+                    DangKyDichVu.trang_thai == "ACTIVE",
+                    DangKyDichVu.ngay_bat_dau <= now,
+                    db.or_(
+                        DangKyDichVu.ngay_ket_thuc.is_(None),
+                        DangKyDichVu.ngay_ket_thuc > now
+                    )
+                )
+                .order_by(DangKyDichVu.id.desc())
+                .all()
+            )
+
+        # =====================================================
+        # 4. LẤY ĐĂNG KÝ MỚI NHẤT CỦA TỪNG CỬA HÀNG
+        # =====================================================
+
+        subscription_by_store = {}
+
+        for sub in active_subscriptions:
+            if sub.cua_hang_id not in subscription_by_store:
+                subscription_by_store[sub.cua_hang_id] = sub
+
+        # =====================================================
+        # 5. ĐỒNG BỘ TRẠNG THÁI CỬA HÀNG THEO GÓI DỊCH VỤ
+        # =====================================================
+
+        for store in cua_hangs:
+
+            subscription = subscription_by_store.get(store.id)
+
+            # Không tự động thay đổi cửa hàng đã đóng
+            if store.trang_thai == "CLOSED":
+                continue
+
+            # Không còn gói dịch vụ hiệu lực
+            if subscription is None:
+                store.trang_thai = "READ_ONLY"
+
+            # Đã có gói dịch vụ hiệu lực
+            elif store.trang_thai == "READ_ONLY":
+                store.trang_thai = "ACTIVE"
+
+        db.session.flush()
+
+        # =====================================================
+        # 6. LẤY DANH SÁCH CỬA HÀNG ĐÃ CÓ TÀI KHOẢN ADMIN
+        # =====================================================
+
+        stores_with_admin = set()
+
+        if store_ids:
+            admin_store_ids = (
+                db.session.query(Admin.cua_hang_id)
+                .filter(
+                    Admin.cua_hang_id.in_(store_ids)
+                )
+                .distinct()
+                .all()
+            )
+
+            stores_with_admin = {
+                item[0] for item in admin_store_ids
+            }
+
+        # =====================================================
+        # 7. SUBQUERY LẤY ĐĂNG KÝ ACTIVE MỚI NHẤT
+        #    CỦA TỪNG CỬA HÀNG
+        # =====================================================
+
+        latest_subscription = (
+            db.session.query(
+                DangKyDichVu.cua_hang_id.label("store_id"),
+                db.func.max(DangKyDichVu.id).label("subscription_id")
+            )
+            .filter(
+                DangKyDichVu.cua_hang_id.in_(store_ids or [-1]),
+                DangKyDichVu.trang_thai == "ACTIVE",
+                DangKyDichVu.ngay_bat_dau <= now,
+                db.or_(
+                    DangKyDichVu.ngay_ket_thuc.is_(None),
+                    DangKyDichVu.ngay_ket_thuc > now
+                )
+            )
+            .group_by(DangKyDichVu.cua_hang_id)
+            .subquery()
         )
 
-    # Sắp xếp cửa hàng mới nhất trước
-    query = query.order_by(CuaHang.created_at.desc())
+        # =====================================================
+        # 8. TRUY VẤN CỬA HÀNG VÀ GÓI DỊCH VỤ
+        #    OUTER JOIN ĐỂ KHÔNG LOẠI CỬA HÀNG HẾT HẠN
+        # =====================================================
 
-    # Phân trang: 10 cửa hàng / trang
-    pagination = query.paginate(
-        page=page,
-        per_page=10,
-        error_out=False
-    )
+        query = (
+            db.session.query(CuaHang, DangKyDichVu)
+            .outerjoin(
+                latest_subscription,
+                CuaHang.id == latest_subscription.c.store_id
+            )
+            .outerjoin(
+                DangKyDichVu,
+                DangKyDichVu.id == latest_subscription.c.subscription_id
+            )
+            .filter(
+                CuaHang.tai_khoan_saas_id == saas_id
+            )
+        )
 
-    rows = pagination.items
+        # =====================================================
+        # 9. TÌM KIẾM THEO TÊN CỬA HÀNG
+        # =====================================================
 
-    return render_template(
-        "saas/nysaas/store_management.html",
-        rows=rows,
-        pagination=pagination,
-        q=keyword
-    )
+        if keyword:
+            query = query.filter(
+                CuaHang.ten_cua_hang.ilike(f"%{keyword}%")
+            )
+
+        # =====================================================
+        # 10. LỌC TRẠNG THÁI CỬA HÀNG
+        # =====================================================
+
+        if status_filter in ["ACTIVE", "READ_ONLY", "CLOSED"]:
+            query = query.filter(
+                CuaHang.trang_thai == status_filter
+            )
+
+        # =====================================================
+        # 11. LỌC CỬA HÀNG SẮP HẾT HẠN TRONG 7 NGÀY
+        # =====================================================
+
+        if plan_filter == "EXPIRING":
+            query = query.filter(
+                DangKyDichVu.id.isnot(None),
+                DangKyDichVu.ngay_ket_thuc.isnot(None),
+                DangKyDichVu.ngay_ket_thuc > now,
+                DangKyDichVu.ngay_ket_thuc <= seven_days_later
+            )
+
+        # =====================================================
+        # 12. SẮP XẾP VÀ PHÂN TRANG
+        # =====================================================
+
+        query = query.order_by(
+            CuaHang.created_at.desc()
+        )
+
+        pagination = query.paginate(
+            page=page,
+            per_page=10,
+            error_out=False
+        )
+
+        rows = pagination.items
+
+        # =====================================================
+        # 13. LƯU CÁC THAY ĐỔI TRẠNG THÁI
+        # =====================================================
+
+        db.session.commit()
+
+        # =====================================================
+        # 14. TRẢ DỮ LIỆU CHO TEMPLATE
+        # =====================================================
+
+        return render_template(
+            "saas/nysaas/store_management.html",
+            rows=rows,
+            pagination=pagination,
+            q=keyword,
+            status_filter=status_filter,
+            plan_filter=plan_filter,
+            stores_with_admin=stores_with_admin
+        )
+
+    except Exception:
+        db.session.rollback()
+        raise
 
 @nysaas_bp.route(
     "/store-management/<int:store_id>/create-admin",
@@ -1091,6 +1296,18 @@ def tao_admin_cua_hang(store_id):
         id=store_id,
         tai_khoan_saas_id=saas_id
     ).first_or_404()
+
+    # Kiểm tra cửa hàng đã có Admin chưa
+    existing_admin = Admin.query.filter_by(
+        cua_hang_id=cua_hang.id
+    ).first()
+
+    if existing_admin:
+        flash(
+            f"Cửa hàng {cua_hang.ten_cua_hang} đã có tài khoản Admin!",
+            "warning"
+        )
+        return redirect(url_for("nysaas.quan_ly_cua_hang"))
 
     if request.method == "POST":
 
@@ -1146,12 +1363,359 @@ def tao_admin_cua_hang(store_id):
         cua_hang=cua_hang
     )
 
+@nysaas_bp.route(
+    "/store-management/<int:store_id>/buy-plan",
+    methods=["GET", "POST"]
+)
+@saas_required
+def mua_goi_cho_cua_hang(store_id):
+
+    saas_id = session.get("saas_account_id")
+
+    # Kiểm tra cửa hàng thuộc tài khoản SaaS hiện tại
+    store = CuaHang.query.filter_by(
+        id=store_id,
+        tai_khoan_saas_id=saas_id
+    ).first_or_404()
+
+    if request.method == "POST":
+
+        goi_id = request.form.get("goi_id", type=int)
+
+        goi = GoiDichVu.query.filter_by(
+            id=goi_id,
+            trang_thai="ACTIVE"
+        ).first()
+
+        if not goi:
+            flash("Gói dịch vụ không hợp lệ.", "danger")
+            return redirect(
+                url_for(
+                    "nysaas.mua_goi_cho_cua_hang",
+                    store_id=store.id
+                )
+            )
+
+        try:
+            # Không cho tạo nhiều yêu cầu chờ thanh toán
+            pending = DangKyDichVu.query.filter_by(
+                cua_hang_id=store.id,
+                tai_khoan_saas_id=saas_id,
+                trang_thai="PENDING"
+            ).first()
+
+            if pending:
+                pending_payment = ThanhToan.query.filter_by(
+                    dang_ky_id=pending.id,
+                    trang_thai="PENDING"
+                ).first()
+
+                if pending_payment:
+                    session["pending_subscription_id"] = pending.id
+
+                    return redirect(
+                        url_for(
+                            "nysaas.thanh_toan_goi",
+                            goi_id=pending.goi_dich_vu_id
+                        )
+                    )
+
+            # Lấy gói hiện tại để lưu lịch sử liên kết
+            current_subscription = DangKyDichVu.query.filter_by(
+                cua_hang_id=store.id,
+                trang_thai="ACTIVE"
+            ).order_by(
+                DangKyDichVu.ngay_bat_dau.desc()
+            ).first()
+
+            # Tạo đăng ký cho chính cửa hàng này
+            dang_ky = DangKyDichVu(
+                tai_khoan_saas_id=saas_id,
+                cua_hang_id=store.id,
+                goi_dich_vu_id=goi.id,
+
+                dang_ky_truoc_id=(
+                    current_subscription.id
+                    if current_subscription else None
+                ),
+
+                gia_tai_thoi_diem_dang_ky=goi.gia,
+
+                thoi_han_ngay_tai_thoi_diem_dang_ky=(
+                    goi.thoi_han_ngay
+                ),
+
+                ngay_bat_dau=None,
+                ngay_ket_thuc=None,
+                trang_thai="PENDING"
+            )
+
+            db.session.add(dang_ky)
+            db.session.flush()
+
+            # Tạo thanh toán
+            ma_giao_dich = (
+                f"NYSAAS-STORE{store.id}-"
+                f"G{goi.id}-"
+                f"{datetime.utcnow().strftime('%Y%m%d%H%M%S%f')}"
+            )
+
+            thanh_toan = ThanhToan(
+                dang_ky_id=dang_ky.id,
+                ma_giao_dich=ma_giao_dich,
+                so_tien=dang_ky.gia_tai_thoi_diem_dang_ky,
+                don_vi_tien_te="VND",
+                phuong_thuc="PENDING",
+                trang_thai="PENDING"
+            )
+
+            db.session.add(thanh_toan)
+            db.session.commit()
+
+            session["pending_subscription_id"] = dang_ky.id
+
+            flash(
+                "Đã tạo yêu cầu mua gói dịch vụ. Vui lòng thanh toán.",
+                "success"
+            )
+
+            return redirect(
+                url_for(
+                    "nysaas.thanh_toan_goi",
+                    goi_id=goi.id
+                )
+            )
+
+        except Exception:
+            db.session.rollback()
+            current_app.logger.exception(
+                "Lỗi tạo yêu cầu mua gói cho cửa hàng"
+            )
+            flash(
+                "Không thể tạo yêu cầu mua gói. Vui lòng thử lại.",
+                "danger"
+            )
+
+    goi_dich_vus = GoiDichVu.query.filter_by(
+        trang_thai="ACTIVE"
+    ).order_by(
+        GoiDichVu.gia.asc()
+    ).all()
+
+    current_subscription = DangKyDichVu.query.filter_by(
+        cua_hang_id=store.id,
+        trang_thai="ACTIVE"
+    ).order_by(
+        DangKyDichVu.ngay_bat_dau.desc()
+    ).first()
+
+    return render_template(
+        "saas/nysaas/buy_plan.html",
+        store=store,
+        goi_dich_vus=goi_dich_vus,
+        current_subscription=current_subscription
+    )
+
+@nysaas_bp.route(
+    "/store-management/<int:store_id>/toggle-status",
+    methods=["POST"]
+)
+@saas_required
+def doi_trang_thai_cua_hang(store_id):
+
+    saas_id = session.get("saas_account_id")
+
+    store = CuaHang.query.filter_by(
+        id=store_id,
+        tai_khoan_saas_id=saas_id
+    ).first_or_404()
+
+    now = datetime.utcnow()
+
+    try:
+
+        # ĐANG ĐÓNG → MỞ LẠI
+        if store.trang_thai == "CLOSED":
+
+            # Kiểm tra gói còn hiệu lực
+            subscription = DangKyDichVu.query.filter(
+                DangKyDichVu.cua_hang_id == store.id,
+                DangKyDichVu.tai_khoan_saas_id == saas_id,
+                DangKyDichVu.trang_thai == "ACTIVE",
+                DangKyDichVu.ngay_bat_dau <= now,
+                db.or_(
+                    DangKyDichVu.ngay_ket_thuc.is_(None),
+                    DangKyDichVu.ngay_ket_thuc > now
+                )
+            ).order_by(
+                DangKyDichVu.id.desc()
+            ).first()
+
+            if not subscription:
+                flash(
+                    "Không thể mở lại cửa hàng vì gói dịch vụ đã hết hạn. "
+                    "Vui lòng mua gói mới trước!",
+                    "warning"
+                )
+
+                return redirect(
+                    url_for("nysaas.quan_ly_cua_hang")
+                )
+
+            store.trang_thai = "ACTIVE"
+
+            flash(
+                f"Đã mở lại cửa hàng {store.ten_cua_hang}!",
+                "success"
+            )
+
+        # ĐANG HOẠT ĐỘNG / READ_ONLY → ĐÓNG
+        else:
+
+            store.trang_thai = "CLOSED"
+
+            flash(
+                f"Đã đóng cửa hàng {store.ten_cua_hang}!",
+                "success"
+            )
+
+        db.session.commit()
+
+    except Exception:
+        db.session.rollback()
+        raise
+
+    return redirect(
+        url_for("nysaas.quan_ly_cua_hang")
+    )
+
 @nysaas_bp.route("/registration-history")
 @saas_required
 def lich_su_dang_ky():
-    return render_template(
-        "saas/nysaas/registration_history.html"
+
+    # =========================================
+    # 1. LẤY THÔNG TIN TÀI KHOẢN
+    # =========================================
+
+    saas_id = session.get("saas_account_id")
+
+    page = request.args.get(
+        "page", 1, type=int
     )
+
+    q = request.args.get(
+        "q", ""
+    ).strip()
+
+    trang_thai = request.args.get(
+        "trang_thai", ""
+    ).strip().upper()
+
+    page = max(page, 1)
+
+    # Chỉ chấp nhận các trạng thái hợp lệ
+    valid_statuses = [
+        "PENDING",
+        "ACTIVE",
+        "EXPIRED",
+        "CANCELLED",
+        "FAILED"
+    ]
+
+    if trang_thai not in valid_statuses:
+        trang_thai = ""
+
+    # =========================================
+    # 2. TRUY VẤN LỊCH SỬ ĐĂNG KÝ
+    # =========================================
+
+    base_query = DangKyDichVu.query.filter(
+        DangKyDichVu.tai_khoan_saas_id == saas_id
+    )
+
+    # Tìm kiếm theo tên gói hoặc tên cửa hàng
+    if q:
+        keyword = f"%{q}%"
+
+        base_query = base_query.filter(
+            or_(
+                DangKyDichVu.goi_dich_vu.has(
+                    GoiDichVu.ten_goi.ilike(keyword)
+                ),
+                DangKyDichVu.cua_hang.has(
+                    CuaHang.ten_cua_hang.ilike(keyword)
+                )
+            )
+        )
+
+    # Lọc trạng thái
+    query = base_query
+
+    if trang_thai:
+        query = query.filter(
+            DangKyDichVu.trang_thai == trang_thai
+        )
+
+    # Sắp xếp mới nhất trước
+    query = query.order_by(
+        DangKyDichVu.created_at.desc()
+    )
+
+    # =========================================
+    # 3. PHÂN TRANG
+    # =========================================
+
+    pagination = query.paginate(
+        page=page,
+        per_page=10,
+        error_out=False
+    )
+
+    rows = pagination.items
+
+    # =========================================
+    # 4. THỐNG KÊ LỊCH SỬ ĐĂNG KÝ
+    # =========================================
+
+    total_registrations = base_query.count()
+
+    active_registrations = base_query.filter(
+        DangKyDichVu.trang_thai == "ACTIVE"
+    ).count()
+
+    pending_registrations = base_query.filter(
+        DangKyDichVu.trang_thai == "PENDING"
+    ).count()
+
+    expired_registrations = base_query.filter(
+        DangKyDichVu.trang_thai == "EXPIRED"
+    ).count()
+
+    cancelled_registrations = base_query.filter(
+        DangKyDichVu.trang_thai == "CANCELLED"
+    ).count()
+
+    failed_registrations = base_query.filter(
+        DangKyDichVu.trang_thai == "FAILED"
+    ).count()
+
+    return render_template(
+        "saas/nysaas/registration_history.html",
+
+        rows=rows,
+        pagination=pagination,
+
+        q=q,
+        trang_thai=trang_thai,
+
+        total_registrations=total_registrations,
+        active_registrations=active_registrations,
+        pending_registrations=pending_registrations,
+        expired_registrations=expired_registrations,
+        cancelled_registrations=cancelled_registrations,
+        failed_registrations=failed_registrations
+    )
+
 
 
 
@@ -1301,14 +1865,11 @@ def quan_ly_thanh_toan():
     methods=["POST"]
 )
 def cap_nhat_trang_thai_thanh_toan(thanh_toan_id):
-
-    # 1. Kiểm tra quyền Admin
     if not session.get("platform_admin_id"):
         return redirect(
             url_for("public.login", account_type="PLATFORM_ADMIN")
         )
 
-    # 2. Lấy giao dịch
     thanh_toan = ThanhToan.query.filter_by(
         id=thanh_toan_id
     ).with_for_update().first_or_404()
@@ -1317,7 +1878,6 @@ def cap_nhat_trang_thai_thanh_toan(thanh_toan_id):
         id=thanh_toan.dang_ky_id
     ).with_for_update().first_or_404()
 
-    # 3. Chỉ cho phép xử lý giao dịch PENDING
     if thanh_toan.trang_thai != "PENDING":
         flash(
             "Giao dịch đã được xử lý, không thể thay đổi trạng thái.",
@@ -1325,7 +1885,6 @@ def cap_nhat_trang_thai_thanh_toan(thanh_toan_id):
         )
         return redirect(url_for("platform_admin.quan_ly_thanh_toan"))
 
-    # 4. Kiểm tra đăng ký dịch vụ
     if dang_ky.trang_thai != "PENDING":
         flash(
             "Đăng ký dịch vụ không còn ở trạng thái chờ xử lý.",
@@ -1333,7 +1892,7 @@ def cap_nhat_trang_thai_thanh_toan(thanh_toan_id):
         )
         return redirect(url_for("platform_admin.quan_ly_thanh_toan"))
 
-    # 5. Lấy trạng thái mới từ form
+    # Lấy trạng thái mới từ form
     trang_thai_moi = request.form.get("trang_thai")
 
     if trang_thai_moi not in ["SUCCESS", "FAILED"]:
@@ -1343,9 +1902,26 @@ def cap_nhat_trang_thai_thanh_toan(thanh_toan_id):
     now = datetime.utcnow()
 
     try:
-
-        # TRƯỜNG HỢP 1: THANH TOÁN THÀNH CÔNG
         if trang_thai_moi == "SUCCESS":
+            # Nếu mua gói mới cho cửa hàng hiện có
+            if dang_ky.cua_hang_id is not None:
+
+                # Lấy các đăng ký đang ACTIVE của cùng cửa hàng
+                dang_ky_cu_list = DangKyDichVu.query.filter(
+                    DangKyDichVu.cua_hang_id == dang_ky.cua_hang_id,
+                    DangKyDichVu.tai_khoan_saas_id == dang_ky.tai_khoan_saas_id,
+                    DangKyDichVu.trang_thai == "ACTIVE",
+                    DangKyDichVu.id != dang_ky.id
+                ).with_for_update().all()
+
+                # Kết thúc gói cũ
+                for dang_ky_cu in dang_ky_cu_list:
+                    dang_ky_cu.trang_thai = "CANCELLED"
+                    dang_ky_cu.ngay_ket_thuc = now
+
+                    dang_ky_cu.ly_do_ket_thuc = (
+                        f"Được thay thế bởi đăng ký gói #{dang_ky.id}"
+                    )
 
             thanh_toan.trang_thai = "SUCCESS"
             thanh_toan.ngay_thanh_toan = now
@@ -1353,20 +1929,19 @@ def cap_nhat_trang_thai_thanh_toan(thanh_toan_id):
             dang_ky.trang_thai = "ACTIVE"
             dang_ky.ngay_bat_dau = now
 
-            # Sử dụng thời hạn đã lưu tại thời điểm đăng ký
             dang_ky.ngay_ket_thuc = now + timedelta(
                 days=dang_ky.thoi_han_ngay_tai_thoi_diem_dang_ky
             )
 
+            dang_ky.ly_do_ket_thuc = None
             dang_ky.da_thong_bao_ket_qua = False
 
-            flash(
+            thong_bao = (
                 "Xác nhận thanh toán thành công. "
-                "Gói dịch vụ đã được kích hoạt.",
-                "success"
+                "Gói dịch vụ mới đã được kích hoạt."
             )
+            loai_thong_bao = "success"
 
-        # TRƯỜNG HỢP 2: THANH TOÁN THẤT BẠI
         elif trang_thai_moi == "FAILED":
 
             thanh_toan.trang_thai = "FAILED"
@@ -1374,13 +1949,22 @@ def cap_nhat_trang_thai_thanh_toan(thanh_toan_id):
             dang_ky.trang_thai = "FAILED"
             dang_ky.da_thong_bao_ket_qua = False
 
+            thong_bao = (
+                "Thanh toán thất bại. "
+                "Gói dịch vụ chưa được kích hoạt."
+            )
+            loai_thong_bao = "danger"
+
         db.session.commit()
+        flash(thong_bao, loai_thong_bao)
 
     except Exception:
         db.session.rollback()
         raise
 
-    return redirect(url_for("platform_admin.quan_ly_thanh_toan"))
+    return redirect(
+        url_for("platform_admin.quan_ly_thanh_toan")
+    )
 
 @platform_admin_bp.route("/accounts")
 @platform_required

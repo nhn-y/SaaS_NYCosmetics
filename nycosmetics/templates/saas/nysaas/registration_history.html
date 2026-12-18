@@ -1,10 +1,655 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <title>Title</title>
-</head>
-<body>
 
-</body>
-</html>
+{% extends "saas/base.html" %}
+
+{% block content %}
+
+<div class="app-container">
+
+    <!-- SIDEBAR -->
+    <aside class="sidebar">
+
+        <a href="{{ url_for('nysaas.dashboard') }}"
+           class="btn btn-primary">
+            📊 Tổng quan
+        </a>
+
+        <a href="{{ url_for('nysaas.quan_ly_cua_hang') }}"
+           class="btn btn-primary">
+            🏪 Quản lý cửa hàng
+        </a>
+
+        <a href="{{ url_for('nysaas.lich_su_dang_ky') }}"
+           class="btn btn-primary-active">
+            📋 Lịch sử đăng ký
+        </a>
+
+        <a href="{{ url_for('public.home') }}"
+           class="btn btn-primary">
+            💎 Xem gói dịch vụ
+        </a>
+
+    </aside>
+
+
+    <!-- MAIN CONTENT -->
+    <main class="main-content">
+
+        <!-- TIÊU ĐỀ -->
+        <div class="d-flex justify-content-between
+                    align-items-center mb-4">
+
+            <div>
+                <h3 class="fw-bold">
+                    Lịch sử đăng ký
+                </h3>
+
+                <p class="text-muted mb-0">
+                    Theo dõi các gói dịch vụ bạn đã đăng ký
+                    và tình trạng sử dụng.
+                </p>
+            </div>
+
+            <a href="{{ url_for('public.home') }}"
+               class="btn btn-primary">
+
+                <i class="fa-solid fa-plus me-1"></i>
+                Đăng ký gói mới
+
+            </a>
+
+        </div>
+
+
+        <!-- THỐNG KÊ -->
+        <div class="row g-3 mb-4">
+
+            <div class="col-md-3">
+                <div class="card shadow-sm border-0 h-100">
+                    <div class="card-body">
+
+                        <div class="d-flex
+                                    justify-content-between
+                                    align-items-center">
+
+                            <div>
+                                <p class="text-muted mb-1">
+                                    Tổng đăng ký
+                                </p>
+
+                                <h3 class="fw-bold mb-0">
+                                    {{ total_registrations }}
+                                </h3>
+                            </div>
+
+                            <i class="fa-solid fa-file-lines
+                                      fs-2 text-primary"></i>
+
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+
+            <div class="col-md-3">
+                <div class="card shadow-sm border-0 h-100">
+                    <div class="card-body">
+
+                        <div class="d-flex
+                                    justify-content-between
+                                    align-items-center">
+
+                            <div>
+                                <p class="text-muted mb-1">
+                                    Đang hoạt động
+                                </p>
+
+                                <h3 class="fw-bold text-success mb-0">
+                                    {{ active_registrations }}
+                                </h3>
+                            </div>
+
+                            <i class="fa-solid fa-circle-check
+                                      fs-2 text-success"></i>
+
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+
+            <div class="col-md-3">
+                <div class="card shadow-sm border-0 h-100">
+                    <div class="card-body">
+
+                        <div class="d-flex
+                                    justify-content-between
+                                    align-items-center">
+
+                            <div>
+                                <p class="text-muted mb-1">
+                                    Đang chờ
+                                </p>
+
+                                <h3 class="fw-bold text-warning mb-0">
+                                    {{ pending_registrations }}
+                                </h3>
+                            </div>
+
+                            <i class="fa-solid fa-clock
+                                      fs-2 text-warning"></i>
+
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+
+            <div class="col-md-3">
+                <div class="card shadow-sm border-0 h-100">
+                    <div class="card-body">
+
+                        <div class="d-flex
+                                    justify-content-between
+                                    align-items-center">
+
+                            <div>
+                                <p class="text-muted mb-1">
+                                    Đã hết hạn
+                                </p>
+
+                                <h3 class="fw-bold text-secondary mb-0">
+                                    {{ expired_registrations }}
+                                </h3>
+                            </div>
+
+                            <i class="fa-solid fa-calendar-xmark
+                                      fs-2 text-secondary"></i>
+
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="col-md-3">
+                <div class="card shadow-sm border-0 h-100">
+                    <div class="card-body">
+
+                        <div class="d-flex
+                                    justify-content-between
+                                    align-items-center">
+
+                            <div>
+                                <p class="text-muted mb-1">
+                                    Đã hủy
+                                </p>
+
+                                <h3 class="fw-bold text-secondary mb-0">
+                                    {{ cancelled_registrations }}
+                                </h3>
+                            </div>
+
+                            <i class="fa-solid fa-calendar-xmark
+                                      fs-2 text-secondary"></i>
+
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="col-md-3">
+                <div class="card shadow-sm border-0 h-100">
+                    <div class="card-body">
+
+                        <div class="d-flex
+                                    justify-content-between
+                                    align-items-center">
+
+                            <div>
+                                <p class="text-muted mb-1">
+                                    Thanh toán thất bại
+                                </p>
+
+                                <h3 class="fw-bold text-secondary mb-0">
+                                    {{ failed_registrations }}
+                                </h3>
+                            </div>
+
+                            <i class="fa-solid fa-calendar-xmark
+                                      fs-2 text-secondary"></i>
+
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+        </div>
+
+
+        <!-- TÌM KIẾM VÀ LỌC -->
+        <div class="card shadow-sm border-0 mb-4">
+
+            <div class="card-body">
+
+                <form method="GET"
+                      action="{{ url_for('nysaas.lich_su_dang_ky') }}"
+                      class="row g-2">
+
+                    <!-- TÌM KIẾM -->
+                    <div class="col-md-7">
+
+                        <input type="text"
+                               name="q"
+                               class="form-control"
+                               placeholder="Tìm theo tên gói hoặc tên cửa hàng..."
+                               value="{{ q }}">
+
+                    </div>
+
+
+                    <!-- LỌC TRẠNG THÁI -->
+                    <div class="col-md-3">
+
+                        <select name="trang_thai"
+                                class="form-select">
+
+                            <option value="">
+                                Tất cả trạng thái
+                            </option>
+
+                            <option value="PENDING"
+                                {% if trang_thai == 'PENDING' %}
+                                    selected
+                                {% endif %}>
+                                Đang chờ
+                            </option>
+
+                            <option value="ACTIVE"
+                                {% if trang_thai == 'ACTIVE' %}
+                                    selected
+                                {% endif %}>
+                                Đang hoạt động
+                            </option>
+
+                            <option value="EXPIRED"
+                                {% if trang_thai == 'EXPIRED' %}
+                                    selected
+                                {% endif %}>
+                                Đã hết hạn
+                            </option>
+
+                            <option value="CANCELLED"
+                                {% if trang_thai == 'CANCELLED' %}
+                                    selected
+                                {% endif %}>
+                                Đã hủy
+                            </option>
+
+                            <option value="FAILED"
+                                {% if trang_thai == 'FAILED' %}
+                                    selected
+                                {% endif %}>
+                                Thanh toán thất bại
+                            </option>
+
+                        </select>
+
+                    </div>
+
+
+                    <!-- BUTTON -->
+                    <div class="col-md-2">
+
+                        <button type="submit"
+                                class="btn btn-primary w-100">
+
+                            <i class="fa-solid fa-magnifying-glass me-1"></i>
+                            Tìm kiếm
+
+                        </button>
+
+                    </div>
+
+                </form>
+
+            </div>
+
+        </div>
+
+
+        <!-- DANH SÁCH ĐĂNG KÝ -->
+        <div class="card shadow-sm border-0">
+
+            <div class="card-header bg-white py-3">
+
+                <strong>
+                    Danh sách đăng ký dịch vụ
+                </strong>
+
+                <span class="text-muted">
+                    ({{ pagination.total }} đăng ký)
+                </span>
+
+            </div>
+
+
+            <div class="card-body">
+
+                <div class="table-responsive">
+
+                    <table class="table table-hover align-middle">
+
+                        <thead class="table-light">
+
+                            <tr>
+                                <th>STT</th>
+                                <th>Gói dịch vụ</th>
+                                <th>Cửa hàng</th>
+                                <th>Giá đăng ký</th>
+                                <th>Ngày đăng ký</th>
+                                <th>Thời hạn</th>
+                                <th>Trạng thái</th>
+                            </tr>
+
+                        </thead>
+
+
+                        <tbody>
+
+                            {% for dang_ky in rows %}
+
+                            <tr>
+
+                                <!-- STT -->
+                                <td>
+                                    {{ (pagination.page - 1)
+                                       * pagination.per_page
+                                       + loop.index }}
+                                </td>
+
+
+                                <!-- GÓI DỊCH VỤ -->
+                                <td>
+
+                                    <strong>
+                                        {{ dang_ky.goi_dich_vu.ten_goi }}
+                                    </strong>
+
+                                    <br>
+
+                                    <small class="text-muted">
+                                        Mã đăng ký: #{{ dang_ky.id }}
+                                    </small>
+
+                                </td>
+
+
+                                <!-- CỬA HÀNG -->
+                                <td>
+
+                                    {% if dang_ky.cua_hang %}
+
+                                        <strong>
+                                            {{ dang_ky.cua_hang.ten_cua_hang }}
+                                        </strong>
+
+                                        <br>
+
+                                        <small class="text-muted">
+                                            /{{ dang_ky.cua_hang.slug }}
+                                        </small>
+
+                                    {% else %}
+
+                                        <span class="text-muted">
+                                            Chưa tạo cửa hàng
+                                        </span>
+
+                                    {% endif %}
+
+                                </td>
+
+
+                                <!-- GIÁ -->
+                                <td>
+
+                                    <strong>
+                                        {{ "{:,.0f}".format(
+                                            dang_ky.gia_tai_thoi_diem_dang_ky or 0
+                                        ) }} đ
+                                    </strong>
+
+                                </td>
+
+
+                                <!-- NGÀY ĐĂNG KÝ -->
+                                <td>
+
+                                    {% if dang_ky.created_at %}
+
+                                        {{ dang_ky.created_at.strftime(
+                                            '%d/%m/%Y'
+                                        ) }}
+
+                                        <br>
+
+                                        <small class="text-muted">
+                                            {{ dang_ky.created_at.strftime(
+                                                '%H:%M'
+                                            ) }}
+                                        </small>
+
+                                    {% else %}
+
+                                        --
+
+                                    {% endif %}
+
+                                </td>
+
+
+                                <!-- THỜI HẠN -->
+                                <td>
+
+                                    {% if dang_ky.ngay_bat_dau
+                                          and dang_ky.ngay_ket_thuc %}
+
+                                        <span>
+                                            {{ dang_ky.ngay_bat_dau.strftime(
+                                                '%d/%m/%Y'
+                                            ) }}
+                                        </span>
+
+                                        <br>
+
+                                        <small class="text-muted">
+                                            đến
+                                            {{ dang_ky.ngay_ket_thuc.strftime(
+                                                '%d/%m/%Y'
+                                            ) }}
+                                        </small>
+
+                                    {% else %}
+
+                                        <span class="text-muted">
+                                            Chưa kích hoạt
+                                        </span>
+
+                                    {% endif %}
+
+                                </td>
+
+
+                                <!-- TRẠNG THÁI -->
+                                <td>
+
+                                    {% if dang_ky.trang_thai == 'ACTIVE' %}
+
+                                        <span class="badge bg-success">
+                                            Đang hoạt động
+                                        </span>
+
+                                    {% elif dang_ky.trang_thai == 'PENDING' %}
+
+                                        <span class="badge bg-warning text-dark">
+                                            Đang chờ
+                                        </span>
+
+                                    {% elif dang_ky.trang_thai == 'EXPIRED' %}
+
+                                        <span class="badge bg-secondary">
+                                            Đã hết hạn
+                                        </span>
+
+                                    {% elif dang_ky.trang_thai == 'CANCELLED' %}
+
+                                        <span class="badge bg-danger">
+                                            Đã hủy
+                                        </span>
+
+                                    {% elif dang_ky.trang_thai == 'FAILED' %}
+
+                                        <span class="badge bg-dark">
+                                            Thanh toán thất bại
+                                        </span>
+
+                                    {% else %}
+
+                                        <span class="badge bg-secondary">
+                                            {{ dang_ky.trang_thai }}
+                                        </span>
+
+                                    {% endif %}
+
+                                </td>
+
+                            </tr>
+
+
+                            {% else %}
+
+                            <tr>
+
+                                <td colspan="7"
+                                    class="text-center text-muted py-4">
+
+                                    <i class="fa-solid fa-folder-open
+                                              fs-2 mb-2"></i>
+
+                                    <p class="mb-0">
+                                        Không tìm thấy lịch sử đăng ký.
+                                    </p>
+
+                                </td>
+
+                            </tr>
+
+                            {% endfor %}
+
+                        </tbody>
+
+                    </table>
+
+                </div>
+
+
+                <!-- PHÂN TRANG -->
+                {% if pagination.pages > 1 %}
+
+                <nav class="mt-4">
+
+                    <ul class="pagination justify-content-center">
+
+                        {% if pagination.has_prev %}
+
+                        <li class="page-item">
+
+                            <a class="page-link"
+                               href="{{ url_for(
+                                   'nysaas.lich_su_dang_ky',
+                                   page=pagination.prev_num,
+                                   q=q,
+                                   trang_thai=trang_thai
+                               ) }}">
+
+                                Trước
+
+                            </a>
+
+                        </li>
+
+                        {% endif %}
+
+
+                        {% for p in pagination.iter_pages() %}
+
+                            {% if p %}
+
+                                <li class="page-item
+                                    {% if p == pagination.page %}
+                                        active
+                                    {% endif %}">
+
+                                    <a class="page-link"
+                                       href="{{ url_for(
+                                           'nysaas.lich_su_dang_ky',
+                                           page=p,
+                                           q=q,
+                                           trang_thai=trang_thai
+                                       ) }}">
+
+                                        {{ p }}
+
+                                    </a>
+
+                                </li>
+
+                            {% else %}
+
+                                <li class="page-item disabled">
+
+                                    <span class="page-link">
+                                        ...
+                                    </span>
+
+                                </li>
+
+                            {% endif %}
+
+                        {% endfor %}
+
+
+                        {% if pagination.has_next %}
+
+                        <li class="page-item">
+
+                            <a class="page-link"
+                               href="{{ url_for(
+                                   'nysaas.lich_su_dang_ky',
+                                   page=pagination.next_num,
+                                   q=q,
+                                   trang_thai=trang_thai
+                               ) }}">
+
+                                Sau
+
+                            </a>
+
+                        </li>
+
+                        {% endif %}
+
+                    </ul>
+
+                </nav>
+
+                {% endif %}
+
+            </div>
+
+        </div>
+
+    </main>
+
+</div>
+
+{% endblock %}

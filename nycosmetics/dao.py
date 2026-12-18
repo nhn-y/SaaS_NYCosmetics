@@ -247,26 +247,56 @@ def load_store_subscriptions(cua_hang_id=None):
 
 
 def activate_subscription(subscription_id, start_at=None, cua_hang_id=None):
-    obj = get_subscription_by_id(subscription_id, cua_hang_id)
-    if not obj or obj.trang_thai != 'PENDING':
-        return None
-    start_at = start_at or datetime.utcnow()
-    # Chi ket thuc goi cu khi thanh toan goi moi da thanh cong.
-    old = DangKyDichVu.query.filter_by(cua_hang_id=obj.cua_hang_id, trang_thai='ACTIVE').all()
-    for previous in old:
-        previous.trang_thai = 'EXPIRED'
-        previous.ly_do_ket_thuc = 'Chuyen sang goi dich vu moi sau khi thanh toan thanh cong'
-        if previous.ngay_ket_thuc is None or previous.ngay_ket_thuc > start_at:
-            previous.ngay_ket_thuc = start_at
-    obj.ngay_bat_dau = start_at
-    obj.ngay_ket_thuc = start_at + timedelta(days=obj.goi_dich_vu.thoi_han_ngay)
-    obj.trang_thai = 'ACTIVE'
-    store = get_store_by_id(obj.cua_hang_id)
-    if store:
-        store.trang_thai = 'ACTIVE'
-    _commit()
-    return obj
 
+    obj = get_subscription_by_id(
+        subscription_id,
+        cua_hang_id
+    )
+
+    if not obj or obj.trang_thai != "PENDING":
+        return None
+
+    if not obj.cua_hang_id:
+        return None
+
+    start_at = start_at or datetime.utcnow()
+
+    # Kết thúc gói cũ của đúng cửa hàng
+    old_subscriptions = DangKyDichVu.query.filter_by(
+        cua_hang_id=obj.cua_hang_id,
+        trang_thai="ACTIVE"
+    ).with_for_update().all()
+
+    for previous in old_subscriptions:
+        previous.trang_thai = "EXPIRED"
+        previous.ly_do_ket_thuc = (
+            "Chuyển sang gói dịch vụ mới sau khi thanh toán thành công"
+        )
+        previous.ngay_ket_thuc = start_at
+
+    # Kích hoạt gói mới
+    obj.ngay_bat_dau = start_at
+
+    obj.ngay_ket_thuc = start_at + timedelta(
+        days=obj.thoi_han_ngay_tai_thoi_diem_dang_ky
+    )
+
+    obj.trang_thai = "ACTIVE"
+
+    # Cập nhật cửa hàng hiện tại, không tạo cửa hàng mới
+    store = CuaHang.query.filter_by(
+        id=obj.cua_hang_id,
+        tai_khoan_saas_id=obj.tai_khoan_saas_id
+    ).first()
+
+    if not store:
+        raise ValueError("Không tìm thấy cửa hàng thuộc tài khoản SaaS.")
+
+    store.trang_thai = "ACTIVE"
+
+    db.session.commit()
+
+    return obj
 
 def create_payment(dang_ky_id, ma_giao_dich, so_tien, phuong_thuc, **fields):
     subscription = get_subscription_by_id(dang_ky_id)
@@ -809,10 +839,8 @@ def get_top_products_report(start_date, end_date, limit=10, cua_hang_id=None):
     return [{'maSanPham':r.maSanPham,'tenSanPham':r.tenSanPham,'hinhAnh':r.hinhAnh,'tenDanhMuc':r.tenDanhMuc,
              'soLuong':r.soLuong,'tonToiThieu':r.tonToiThieu,'soLuongBan':int(r.soLuongBan or 0),'doanhThu':float(r.doanhThu or 0)} for r in rows]
 
-
 def get_low_stock_products(limit=10, cua_hang_id=None):
     return _tenant_query(SanPham,cua_hang_id).filter(SanPham.trangThai.is_(True), SanPham.soLuong<=SanPham.tonToiThieu).order_by(SanPham.soLuong.asc()).limit(limit).all()
-
 
 def get_category_report(start_date, end_date, cua_hang_id=None):
     sid = _sid(cua_hang_id)

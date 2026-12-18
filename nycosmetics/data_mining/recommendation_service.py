@@ -1,16 +1,19 @@
+
 from nycosmetics.models import SanPham
 from nycosmetics.data_mining.market_basket import get_recommended_product_ids
 from nycosmetics.data_mining.behavior_analysis import calculate_product_interest
 
+
 # 1. LẤY SẢN PHẨM GỢI Ý TỪ APRIORI
 def get_apriori_recommendations(
     ma_san_pham,
+    cua_hang_id,
     limit=4
 ):
-
     product_ids = get_recommended_product_ids(
         ma_san_pham,
-        limit=limit
+        limit=limit,
+        cua_hang_id=cua_hang_id
     )
 
     if not product_ids:
@@ -18,6 +21,7 @@ def get_apriori_recommendations(
 
     products = SanPham.query.filter(
         SanPham.maSanPham.in_(product_ids),
+        SanPham.cua_hang_id == cua_hang_id,
         SanPham.trangThai == True
     ).all()
 
@@ -26,31 +30,25 @@ def get_apriori_recommendations(
         for product in products
     }
 
-    recommendations = []
+    return [
+        product_map[product_id]
+        for product_id in product_ids
+        if product_id in product_map
+    ]
 
-    for product_id in product_ids:
-
-        product = product_map.get(
-            product_id
-        )
-
-        if product:
-            recommendations.append(product)
-
-    return recommendations
 
 # 2. LẤY SẢN PHẨM KHÁCH HÀNG QUAN TÂM
-
 def get_behavior_recommendations(
     user_id,
+    cua_hang_id,
     limit=4
 ):
-
     if not user_id:
         return []
 
     df = calculate_product_interest(
-        user_id
+        user_id,
+        cua_hang_id=cua_hang_id
     )
 
     if df.empty:
@@ -64,6 +62,7 @@ def get_behavior_recommendations(
 
     products = SanPham.query.filter(
         SanPham.maSanPham.in_(product_ids),
+        SanPham.cua_hang_id == cua_hang_id,
         SanPham.trangThai == True
     ).all()
 
@@ -72,27 +71,22 @@ def get_behavior_recommendations(
         for product in products
     }
 
-    recommendations = []
+    return [
+        product_map[product_id]
+        for product_id in product_ids
+        if product_id in product_map
+    ]
 
-    for product_id in product_ids:
 
-        product = product_map.get(
-            product_id
-        )
-
-        if product:
-            recommendations.append(product)
-
-    return recommendations
-
-# 3. LẤY ĐỦ LIMIT SẢN PHẨM GỢI Ý
+# 3. LẤY SẢN PHẨM BỔ SUNG
 def get_fallback_recommendations(
     ma_san_pham,
+    cua_hang_id,
     exclude_ids,
     limit=4
 ):
-
     products = SanPham.query.filter(
+        SanPham.cua_hang_id == cua_hang_id,
         SanPham.trangThai == True,
         SanPham.maSanPham != ma_san_pham
     ).all()
@@ -111,20 +105,24 @@ def get_fallback_recommendations(
 
     return recommendations
 
+
 # 4. KẾT HỢP HAI NGUỒN GỢI Ý
 def get_recommendations(
     ma_san_pham,
+    cua_hang_id,
     user_id=None,
     limit=4
 ):
+    if not cua_hang_id or limit <= 0:
+        return []
 
     recommendations = []
-
     product_ids = set()
 
     # Ưu tiên Apriori
     apriori_products = get_apriori_recommendations(
-        ma_san_pham,
+        ma_san_pham=ma_san_pham,
+        cua_hang_id=cua_hang_id,
         limit=limit
     )
 
@@ -135,14 +133,10 @@ def get_recommendations(
 
         if product.maSanPham not in product_ids:
             recommendations.append(product)
-
-            product_ids.add(
-                product.maSanPham
-            )
+            product_ids.add(product.maSanPham)
 
         if len(recommendations) >= limit:
             return recommendations
-
 
     # Bổ sung sản phẩm từ hành vi khách hàng
     remaining = limit - len(recommendations)
@@ -150,7 +144,8 @@ def get_recommendations(
     if remaining > 0 and user_id:
 
         behavior_products = get_behavior_recommendations(
-            user_id,
+            user_id=user_id,
+            cua_hang_id=cua_hang_id,
             limit=remaining
         )
 
@@ -161,21 +156,19 @@ def get_recommendations(
 
             if product.maSanPham not in product_ids:
                 recommendations.append(product)
-
-                product_ids.add(
-                    product.maSanPham
-                )
+                product_ids.add(product.maSanPham)
 
             if len(recommendations) >= limit:
                 return recommendations
 
-    # Lấy đủ limit sản phẩm gợi ý
+    # Lấy đủ số lượng sản phẩm gợi ý
     remaining = limit - len(recommendations)
 
     if remaining > 0:
 
         fallback_products = get_fallback_recommendations(
             ma_san_pham=ma_san_pham,
+            cua_hang_id=cua_hang_id,
             exclude_ids=product_ids,
             limit=remaining
         )
@@ -184,35 +177,9 @@ def get_recommendations(
 
             if product.maSanPham not in product_ids:
                 recommendations.append(product)
-
-                product_ids.add(
-                    product.maSanPham
-                )
+                product_ids.add(product.maSanPham)
 
             if len(recommendations) >= limit:
                 break
+
     return recommendations
-
-if __name__ == "__main__":
-
-    from nycosmetics import app
-
-    with app.app_context():
-
-        test_product = "SP000003"
-
-        test_user = 3
-
-        recommendations = get_recommendations(
-            ma_san_pham=test_product,
-            user_id=test_user,
-            limit=4
-        )
-
-        print("KIỂM TRA RECOMMENDATION SERVICE")
-        print("User: ", test_user)
-        print("Sản phẩm đang xem:", test_product)
-        print("Số sản phẩm gợi ý:", len(recommendations))
-
-        for product in recommendations:
-            print(product.maSanPham, " - ", product.tenSanPham)

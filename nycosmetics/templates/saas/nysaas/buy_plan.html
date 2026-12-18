@@ -1,0 +1,116 @@
+{% extends "saas/base.html" %}
+
+{% block content %}
+
+<div class="container-fluid py-4">
+
+    <div class="mb-4">
+        <a href="{{ url_for('nysaas.quan_ly_cua_hang') }}"
+           class="text-decoration-none">
+            <i class="fa-solid fa-arrow-left me-1"></i>
+            Quay lại danh sách cửa hàng
+        </a>
+
+        <h3 class="fw-bold mt-3">
+            Mua gói dịch vụ
+        </h3>
+
+        <p class="text-muted">
+            Cửa hàng: <strong>{{ store.ten_cua_hang }}</strong>
+        </p>
+    </div>
+
+    {% if current_subscription %}
+    <div class="alert alert-info">
+        <strong>Gói hiện tại:</strong>
+        {{ current_subscription.goi_dich_vu.ten_goi }}
+
+        <br>
+
+        <strong>Ngày hết hạn:</strong>
+        {{ current_subscription.ngay_ket_thuc.strftime('%d/%m/%Y') }}
+    </div>
+    {% else %}
+    <div class="alert alert-warning">
+        Cửa hàng hiện chưa có gói dịch vụ đang hoạt động.
+    </div>
+    {% endif %}
+
+    <div class="row g-4">
+
+        {% for goi in goi_dich_vus %}
+
+        <div class="col-md-4">
+
+            <div class="card h-100 shadow-sm border-0">
+
+                <div class="card-body p-4">
+
+                    <h5 class="fw-bold">
+                        {{ goi.ten_goi }}
+                    </h5>
+
+                    <h3 class="text-primary fw-bold my-3">
+                        {{ "{:,.0f}".format(goi.gia) }} đ
+                    </h3>
+
+                    <p class="text-muted">
+                        Thời hạn: {{ goi.thoi_han_ngay }} ngày
+                    </p>
+
+                    <hr>
+
+                    <p>
+                        <i class="fa-solid fa-users me-2"></i>
+                        Nhân viên:
+                        {{ goi.gioi_han_nhan_vien or "Không giới hạn" }}
+                    </p>
+
+                    <p>
+                        <i class="fa-solid fa-box me-2"></i>
+                        Sản phẩm:
+                        {{ goi.gioi_han_san_pham or "Không giới hạn" }}
+                    </p>
+
+                    <p>
+                        <i class="fa-solid fa-store me-2"></i>
+                        Cửa hàng:
+                        {{ goi.gioi_han_cua_hang or "Không giới hạn" }}
+                    </p>
+
+                    {% if goi.mo_ta %}
+                    <p class="text-muted small">
+                        {{ goi.mo_ta }}
+                    </p>
+                    {% endif %}
+
+                    <form method="POST"
+                          onsubmit="return confirm(
+                              'Bạn chắc chắn muốn mua gói {{ goi.ten_goi }} cho cửa hàng này?'
+                          )">
+
+                        <input type="hidden"
+                               name="goi_id"
+                               value="{{ goi.id }}">
+
+                        <button type="submit"
+                                class="btn btn-primary w-100 mt-3">
+                            <i class="fa-solid fa-cart-shopping me-1"></i>
+                            Chọn gói này
+                        </button>
+
+                    </form>
+
+                </div>
+
+            </div>
+
+        </div>
+
+        {% endfor %}
+
+    </div>
+
+</div>
+
+{% endblock %}
