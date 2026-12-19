@@ -1,10 +1,174 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <title>Title</title>
-</head>
-<body>
+{% extends 'saas/base.html' %}
 
-</body>
-</html>
+{% block title %}Quản lý gói dịch vụ | NYSaaS Admin{% endblock %}
+
+{% block content %}
+<div class="app-container">
+    <aside class="sidebar">
+        <a href="{{ url_for('platform_admin.dashboard') }}" class="btn btn-primary">
+            📊 Tổng quan
+        </a>
+        <a href="{{ url_for('platform_admin.quan_ly_goi_dich_vu') }}" class="btn btn-primary-active">
+            💎 Quản lý gói dịch vụ
+        </a>
+        <a href="{{ url_for('platform_admin.quan_ly_cua_hang') }}" class="btn btn-primary">
+            🏪 Quản lý cửa hàng
+        </a>
+    </aside>
+
+    <main class="main-content">
+        <div class="d-flex justify-content-between align-items-center mb-4">
+            <h2 class="fw-bold mb-0">Quản lý gói dịch vụ</h2>
+            <button type="button" class="btn btn-success rounded-pill px-4"
+                    data-bs-toggle="modal" data-bs-target="#addPlanModal">
+                + Thêm gói dịch vụ
+            </button>
+        </div>
+
+        <div class="dashboard-table-card">
+            <div class="table-responsive">
+                <table class="table align-middle">
+                    <thead>
+                        <tr>
+                            <th>STT</th>
+                            <th>Tên gói</th>
+                            <th>Giá (VNĐ)</th>
+                            <th>Thời hạn (ngày)</th>
+                            <th>Giới hạn NV</th>
+                            <th>Giới hạn SP</th>
+                            <th>Giới hạn CH</th>
+                            <th>Thao tác</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for goi in goi_dich_vus %}
+                        <tr>
+                            <td>{{ loop.index }}</td>
+                            <td class="fw-semibold">{{ goi.ten_goi }}</td>
+                            <td>{{ "{:,.0f}".format(goi.gia or 0) }} đ</td>
+                            <td>{{ goi.thoi_han_ngay }}</td>
+                            <td>{{ goi.gioi_han_nhan_vien or 'Không giới hạn' }}</td>
+                            <td>{{ goi.gioi_han_san_pham or 'Không giới hạn' }}</td>
+                            <td>{{ goi.gioi_han_cua_hang or 'Không giới hạn' }}</td>
+                            <td>
+                                <button type="button" class="btn btn-sm btn-outline-primary"
+                                        data-bs-toggle="modal"
+                                        data-bs-target="#editPlanModal{{ goi.id }}">
+                                    Sửa
+                                </button>
+                            </td>
+                        </tr>
+
+                        <div class="modal fade" id="editPlanModal{{ goi.id }}" tabindex="-1" aria-hidden="true">
+                            <div class="modal-dialog modal-dialog-centered">
+                                <div class="modal-content" style="border-radius: 16px;">
+                                    <form method="POST" action="{{ url_for('platform_admin.sua_goi_dich_vu', goi_id=goi.id) }}">
+                                        <div class="modal-header">
+                                            <h5 class="modal-title fw-bold">Sửa gói: {{ goi.ten_goi }}</h5>
+                                            <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                                        </div>
+                                        <div class="modal-body">
+                                            <div class="mb-3">
+                                                <label class="form-label">Tên gói</label>
+                                                <input type="text" name="ten_goi" class="form-control" value="{{ goi.ten_goi }}" required>
+                                            </div>
+                                            <div class="row g-3 mb-3">
+                                                <div class="col-6">
+                                                    <label class="form-label">Giá (VNĐ)</label>
+                                                    <input type="number" name="gia" class="form-control" value="{{ goi.gia|int }}" min="0" required>
+                                                </div>
+                                                <div class="col-6">
+                                                    <label class="form-label">Thời hạn (ngày)</label>
+                                                    <input type="number" name="thoi_han_ngay" class="form-control" value="{{ goi.thoi_han_ngay }}" min="1" required>
+                                                </div>
+                                            </div>
+                                            <div class="row g-3 mb-3">
+                                                <div class="col-4">
+                                                    <label class="form-label">Giới hạn NV</label>
+                                                    <input type="number" name="gioi_han_nhan_vien" class="form-control" value="{{ goi.gioi_han_nhan_vien or '' }}" placeholder="Trống = KGH">
+                                                </div>
+                                                <div class="col-4">
+                                                    <label class="form-label">Giới hạn SP</label>
+                                                    <input type="number" name="gioi_han_san_pham" class="form-control" value="{{ goi.gioi_han_san_pham or '' }}" placeholder="Trống = KGH">
+                                                </div>
+                                                <div class="col-4">
+                                                    <label class="form-label">Giới hạn CH</label>
+                                                    <input type="number" name="gioi_han_cua_hang" class="form-control" value="{{ goi.gioi_han_cua_hang or '' }}" placeholder="Trống = KGH">
+                                                </div>
+                                            </div>
+                                            <div class="mb-2">
+                                                <label class="form-label">Mô tả</label>
+                                                <textarea name="mo_ta" class="form-control" rows="3">{{ goi.mo_ta or '' }}</textarea>
+                                            </div>
+                                        </div>
+                                        <div class="modal-footer">
+                                            <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Hủy</button>
+                                            <button type="submit" class="btn btn-primary">Lưu thay đổi</button>
+                                        </div>
+                                    </form>
+                                </div>
+                            </div>
+                        </div>
+                        {% else %}
+                        <tr>
+                            <td colspan="8" class="text-center text-muted py-4">Chưa có gói dịch vụ nào.</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </main>
+</div>
+
+<div class="modal fade" id="addPlanModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content" style="border-radius: 16px;">
+            <form method="POST" action="{{ url_for('platform_admin.them_goi_dich_vu') }}">
+                <div class="modal-header">
+                    <h5 class="modal-title fw-bold">Thêm gói dịch vụ mới</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="mb-3">
+                        <label class="form-label">Tên gói</label>
+                        <input type="text" name="ten_goi" class="form-control" required placeholder="VD: Gói Chuyên Nghiệp">
+                    </div>
+                    <div class="row g-3 mb-3">
+                        <div class="col-6">
+                            <label class="form-label">Giá (VNĐ)</label>
+                            <input type="number" name="gia" class="form-control" min="0" required value="0">
+                        </div>
+                        <div class="col-6">
+                            <label class="form-label">Thời hạn (ngày)</label>
+                            <input type="number" name="thoi_han_ngay" class="form-control" min="1" required value="30">
+                        </div>
+                    </div>
+                    <div class="row g-3 mb-3">
+                        <div class="col-4">
+                            <label class="form-label">Giới hạn NV</label>
+                            <input type="number" name="gioi_han_nhan_vien" class="form-control" placeholder="Trống = KGH">
+                        </div>
+                        <div class="col-4">
+                            <label class="form-label">Giới hạn SP</label>
+                            <input type="number" name="gioi_han_san_pham" class="form-control" placeholder="Trống = KGH">
+                        </div>
+                        <div class="col-4">
+                            <label class="form-label">Giới hạn CH</label>
+                            <input type="number" name="gioi_han_cua_hang" class="form-control" placeholder="Trống = KGH">
+                        </div>
+                    </div>
+                    <div class="mb-2">
+                        <label class="form-label">Mô tả</label>
+                        <textarea name="mo_ta" class="form-control" rows="3" placeholder="Mô tả quyền lợi gói..."></textarea>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Hủy</button>
+                    <button type="submit" class="btn btn-success">Thêm gói</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+{% endblock %}

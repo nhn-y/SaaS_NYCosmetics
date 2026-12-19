@@ -1717,7 +1717,44 @@ def lich_su_dang_ky():
     )
 
 
+# =========================================================
+# PHẦN 1: KHÁCH HÀNG NYSAAS (nysaas_bp)
+# =========================================================
+@nysaas_bp.route('/account', methods=['GET', 'POST'])
+def account():
+    saas_account_id = session.get('saas_account_id')
+    if not saas_account_id:
+        return redirect(url_for('public.login', account_type='SAAS'))
 
+    tai_khoan = TaiKhoanSaaS.query.get_or_404(saas_account_id)
+
+    if request.method == 'POST':
+        ho_ten = request.form.get('ho_ten', '').strip()
+        so_dien_thoai = request.form.get('so_dien_thoai', '').strip()
+        email = request.form.get('email', '').strip()
+
+        if not ho_ten or not so_dien_thoai or not email:
+            flash('Vui lòng nhập đầy đủ họ tên, số điện thoại và email.', 'danger')
+            return redirect(url_for('nysaas.account'))
+
+        existing = TaiKhoanSaaS.query.filter(
+            TaiKhoanSaaS.email == email,
+            TaiKhoanSaaS.id != tai_khoan.id
+        ).first()
+        if existing:
+            flash('Email này đã được sử dụng bởi tài khoản khác.', 'danger')
+            return redirect(url_for('nysaas.account'))
+
+        tai_khoan.ho_ten = ho_ten
+        tai_khoan.so_dien_thoai = so_dien_thoai
+        tai_khoan.email = email
+        db.session.commit()
+
+        session['saas_account_name'] = ho_ten
+        flash('Cập nhật thông tin tài khoản thành công!', 'success')
+        return redirect(url_for('nysaas.account'))
+
+    return render_template('saas/nysaas/account.html', tai_khoan=tai_khoan)
 
 
 #=============================================
@@ -2115,6 +2152,86 @@ def activity():
         rows, warning = [], "Chưa có bảng nhật ký. Hãy chạy create_platform_audit.sql trong MySQL."
     return render_template("saas/platform_admin/activity.html", rows=rows, warning=warning)
 
+# =========================================================
+# PHẦN 2: ADMIN (platform_admin_bp)
+# =========================================================
+
+# 2.1. Quản lý gói dịch vụ (xem / thêm / sửa)
+@platform_admin_bp.route('/goi-dich-vu', methods=['GET'])
+def quan_ly_goi_dich_vu():
+    if not session.get('platform_admin_id'):
+        return redirect(url_for('public.login', account_type='PLATFORM_ADMIN'))
+
+    goi_dich_vus = GoiDichVu.query.order_by(GoiDichVu.id.asc()).all()
+    return render_template(
+        'saas/platform_admin/admin_plan_management.html',
+        goi_dich_vus=goi_dich_vus
+    )
+
+
+@platform_admin_bp.route('/goi-dich-vu/them', methods=['POST'])
+def them_goi_dich_vu():
+    if not session.get('platform_admin_id'):
+        return redirect(url_for('public.login', account_type='PLATFORM_ADMIN'))
+
+    ten_goi = request.form.get('ten_goi', '').strip()
+    gia = request.form.get('gia', 0, type=float)
+    thoi_han_ngay = request.form.get('thoi_han_ngay', 30, type=int)
+    gioi_han_nhan_vien = request.form.get('gioi_han_nhan_vien', type=int)
+    gioi_han_san_pham = request.form.get('gioi_han_san_pham', type=int)
+    gioi_han_cua_hang = request.form.get('gioi_han_cua_hang', type=int)
+    mo_ta = request.form.get('mo_ta', '').strip()
+
+    if not ten_goi:
+        flash('Vui lòng nhập tên gói dịch vụ.', 'danger')
+        return redirect(url_for('platform_admin.quan_ly_goi_dich_vu'))
+
+    goi = GoiDichVu(
+        ten_goi=ten_goi,
+        gia=gia,
+        thoi_han_ngay=thoi_han_ngay,
+        gioi_han_nhan_vien=gioi_han_nhan_vien or None,
+        gioi_han_san_pham=gioi_han_san_pham or None,
+        gioi_han_cua_hang=gioi_han_cua_hang or None,
+        mo_ta=mo_ta
+    )
+    db.session.add(goi)
+    db.session.commit()
+    flash(f'Đã thêm gói dịch vụ "{ten_goi}" thành công!', 'success')
+    return redirect(url_for('platform_admin.quan_ly_goi_dich_vu'))
+
+
+@platform_admin_bp.route('/goi-dich-vu/<int:goi_id>/sua', methods=['POST'])
+def sua_goi_dich_vu(goi_id):
+    if not session.get('platform_admin_id'):
+        return redirect(url_for('public.login', account_type='PLATFORM_ADMIN'))
+
+    goi = GoiDichVu.query.get_or_404(goi_id)
+    goi.ten_goi = request.form.get('ten_goi', goi.ten_goi).strip()
+    goi.gia = request.form.get('gia', goi.gia, type=float)
+    goi.thoi_han_ngay = request.form.get('thoi_han_ngay', goi.thoi_han_ngay, type=int)
+    goi.gioi_han_nhan_vien = request.form.get('gioi_han_nhan_vien', type=int) or None
+    goi.gioi_han_san_pham = request.form.get('gioi_han_san_pham', type=int) or None
+    goi.gioi_han_cua_hang = request.form.get('gioi_han_cua_hang', type=int) or None
+    goi.mo_ta = request.form.get('mo_ta', '').strip()
+
+    db.session.commit()
+    flash(f'Đã cập nhật gói dịch vụ "{goi.ten_goi}" thành công!', 'success')
+    return redirect(url_for('platform_admin.quan_ly_goi_dich_vu'))
+
+
+# 2.2. Quản lý cửa hàng (chỉ xem, không có nút thao tác)
+@platform_admin_bp.route('/cua-hang', methods=['GET'])
+def quan_ly_cua_hang():
+    if not session.get('platform_admin_id'):
+        return redirect(url_for('public.login', account_type='PLATFORM_ADMIN'))
+
+    stores = CuaHang.query.order_by(CuaHang.id.desc()).all()
+    return render_template(
+        'saas/platform_admin/admin_store_management.html',
+        stores=stores,
+        now=datetime.now()
+    )
 
 # Lưu ý:
 # - nysaas_bp dành cho các route của chủ tài khoản SaaS (Khu vực 2).

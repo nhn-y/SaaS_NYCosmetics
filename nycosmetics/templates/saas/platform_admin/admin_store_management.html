@@ -1,10 +1,90 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <title>Title</title>
-</head>
-<body>
+{% extends 'saas/base.html' %}
 
-</body>
-</html>
+{% block title %}Quản lý cửa hàng | NYSaaS Admin{% endblock %}
+
+{% block content %}
+<div class="app-container">
+    <aside class="sidebar">
+        <a href="{{ url_for('platform_admin.dashboard') }}" class="btn btn-primary">
+            📊 Tổng quan
+        </a>
+        <a href="{{ url_for('platform_admin.quan_ly_goi_dich_vu') }}" class="btn btn-primary">
+            💎 Quản lý gói dịch vụ
+        </a>
+        <a href="{{ url_for('platform_admin.quan_ly_cua_hang') }}" class="btn btn-primary-active">
+            🏪 Quản lý cửa hàng
+        </a>
+    </aside>
+
+    <main class="main-content">
+        <div class="title mb-4">
+            <h2 class="fw-bold">Quản lý cửa hàng</h2>
+        </div>
+
+        <div class="dashboard-table-card">
+            <div class="table-responsive">
+                <table class="table align-middle">
+                    <thead>
+                        <tr>
+                            <th>STT</th>
+                            <th>Tên cửa hàng</th>
+                            <th>Đường dẫn (Slug)</th>
+                            <th>Gói dịch vụ</th>
+                            <th>Ngày hết hạn</th>
+                            <th>Trạng thái</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for s in stores %}
+                        {% set ns = namespace(goi=None) %}
+                        {% for d in s.dang_ky_dich_vus %}
+                            {% if d.trang_thai == 'ACTIVE' and (not d.ngay_ket_thuc or d.ngay_ket_thuc >= now) %}
+                                {% if ns.goi is none or (d.ngay_bat_dau and (not ns.goi.ngay_bat_dau or d.ngay_bat_dau > ns.goi.ngay_bat_dau)) %}
+                                    {% set ns.goi = d %}
+                                {% endif %}
+                            {% endif %}
+                        {% endfor %}
+                        <tr>
+                            <td>{{ loop.index }}</td>
+                            <td class="fw-semibold">{{ s.ten_cua_hang }}</td>
+                            <td><code>/{{ s.slug }}</code></td>
+                            <td>
+                                {% if ns.goi %}
+                                    {{ ns.goi.goi_dich_vu.ten_goi }}
+                                {% else %}
+                                    <span class="text-muted">Chưa có gói hoạt động</span>
+                                {% endif %}
+                            </td>
+                            <td>
+                                {% if ns.goi and ns.goi.ngay_ket_thuc %}
+                                    {{ ns.goi.ngay_ket_thuc.strftime('%d/%m/%Y') }}
+                                {% elif ns.goi %}
+                                    Không giới hạn
+                                {% else %}
+                                    —
+                                {% endif %}
+                            </td>
+                            <td>
+                                {% if s.trang_thai == 'ACTIVE' %}
+                                    <span class="success-text fw-semibold">Đang hoạt động</span>
+                                {% elif s.trang_thai == 'SUSPENDED' %}
+                                    <span class="danger-text fw-semibold">Tạm ngưng</span>
+                                {% elif s.trang_thai == 'PENDING' %}
+                                    <span class="warning-text fw-semibold">Chờ duyệt</span>
+                                {% else %}
+                                    {{ s.trang_thai }}
+                                {% endif %}
+                            </td>
+                        </tr>
+                        {% else %}
+                        <tr>
+                            <td colspan="6" class="text-center text-muted py-4">Chưa có cửa hàng nào.</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </main>
+</div>
+{% endblock %}
