@@ -14,7 +14,6 @@
 
         <div class="card-header text-center border-0 mb-3">
             <h2>NYSaaS</h2>
-            <p class="text-muted">Đăng nhập hệ thống</p>
         </div>
 
         {% with messages = get_flashed_messages(with_categories=true) %}
@@ -65,6 +64,16 @@
                     Đăng nhập
                 </button>
             </div>
+
+            <div class="text-center mt-2 mb-3">
+                <a href="javascript:void(0);"
+                   onclick="startForgotPassword()"
+                   class="text-decoration-none"
+                   style="color: #13c54a; font-size: 14px;">
+
+                    Quên mật khẩu?
+                </a>
+            </div>
         </form>
 
         <div class="text-center mt-2">
@@ -82,6 +91,11 @@
 
     </div>
 </div>
+<script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
 
+<script src="{{ url_for(
+    'static',
+    filename='js/nysaas_login_reset.js'
+) }}"></script>
 </body>
 </html>

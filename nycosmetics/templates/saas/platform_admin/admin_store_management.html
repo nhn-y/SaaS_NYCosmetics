@@ -1,29 +1,124 @@
+
 {% extends 'saas/base.html' %}
 
 {% block title %}Quản lý cửa hàng | NYSaaS Admin{% endblock %}
 
 {% block content %}
 <div class="app-container">
+
     <aside class="sidebar">
-        <a href="{{ url_for('platform_admin.dashboard') }}" class="btn btn-primary">
-            📊 Tổng quan
+        <a href="{{ url_for('platform_admin.dashboard') }}"
+           class="btn btn-primary">
+            Tổng quan nền tảng
         </a>
-        <a href="{{ url_for('platform_admin.quan_ly_goi_dich_vu') }}" class="btn btn-primary">
-            💎 Quản lý gói dịch vụ
+
+        <a
+            href="{{ url_for('platform_admin.quan_ly_thanh_toan') }}"
+            class="btn btn-primary payment-menu"
+        >
+            <span>Quản lý thanh toán</span>
+
+            <span class="payment-badge">
+                {{ pending_payments }}
+            </span>
         </a>
-        <a href="{{ url_for('platform_admin.quan_ly_cua_hang') }}" class="btn btn-primary-active">
-            🏪 Quản lý cửa hàng
+
+        <a href="{{ url_for('platform_admin.quan_ly_cua_hang') }}"
+           class="btn btn-primary-active">
+            Quản lý cửa hàng
+        </a>
+
+        <a href="{{ url_for('platform_admin.quan_ly_goi_dich_vu') }}"
+           class="btn btn-primary">
+            Quản lý gói dịch vụ
+        </a>
+
+        <a href="{{ url_for('platform_admin.quan_ly_tai_khoan') }}"
+           class="btn btn-primary">
+            Quản lý tài khoản
         </a>
     </aside>
 
     <main class="main-content">
+
         <div class="title mb-4">
             <h2 class="fw-bold">Quản lý cửa hàng</h2>
         </div>
 
         <div class="dashboard-table-card">
+
+            <!-- TÌM KIẾM -->
+            <form method="GET"
+                  action="{{ url_for('platform_admin.quan_ly_cua_hang') }}"
+                  class="p-3">
+
+                <div class="row g-2 align-items-center">
+
+                    <div class="col-md-9">
+                        <input type="text"
+                               name="q"
+                               class="form-control"
+                               placeholder="Tìm theo tên cửa hàng hoặc slug..."
+                               value="{{ q }}">
+                    </div>
+
+                    <div class="col-md-3 d-flex gap-2">
+                        <button type="submit" class="btn btn-primary flex-fill">
+                            <i class="fa-solid fa-magnifying-glass"></i>
+                            Tìm kiếm
+                        </button>
+
+
+                    </div>
+
+                </div>
+
+                <input type="hidden" name="tab" value="{{ tab }}">
+
+            </form>
+
+            <!-- CÁC TAB TRẠNG THÁI -->
+            <div class="store-tabs-wrapper">
+                <ul class="nav store-status-tabs">
+                    <li class="nav-item">
+                        <a class="nav-link {% if tab == 'ALL' %}active{% endif %}"
+                           href="{{ url_for('platform_admin.quan_ly_cua_hang', tab='ALL', q=q) }}">
+                            Tất cả
+                            <span class="badge bg-secondary ms-1">{{ total_stores }}</span>
+                        </a>
+                    </li>
+
+                    <li class="nav-item">
+                        <a class="nav-link {% if tab == 'ACTIVE' %}active{% endif %}"
+                           href="{{ url_for('platform_admin.quan_ly_cua_hang', tab='ACTIVE', q=q) }}">
+                            Đang hoạt động
+                            <span class="badge bg-success ms-1">{{ active_stores }}</span>
+                        </a>
+                    </li>
+
+                    <li class="nav-item">
+                        <a class="nav-link {% if tab == 'READ_ONLY' %}active{% endif %}"
+                           href="{{ url_for('platform_admin.quan_ly_cua_hang', tab='READ_ONLY', q=q) }}">
+                            Hết hạn gói dịch vụ
+                            <span class="badge bg-warning text-dark ms-1">{{ expired_stores }}</span>
+                        </a>
+                    </li>
+
+                    <li class="nav-item">
+                        <a class="nav-link {% if tab == 'CLOSED' %}active{% endif %}"
+                           href="{{ url_for('platform_admin.quan_ly_cua_hang', tab='CLOSED', q=q) }}">
+                            Đóng cửa
+                            <span class="badge bg-danger ms-1">{{ closed_stores }}</span>
+                        </a>
+                    </li>
+                </ul>
+            </div>
+
+            <!-- BẢNG CỬA HÀNG -->
             <div class="table-responsive">
+
                 <table class="table align-middle">
+
                     <thead>
                         <tr>
                             <th>STT</th>
@@ -34,27 +129,52 @@
                             <th>Trạng thái</th>
                         </tr>
                     </thead>
+
                     <tbody>
+
                         {% for s in stores %}
+
                         {% set ns = namespace(goi=None) %}
+
                         {% for d in s.dang_ky_dich_vus %}
-                            {% if d.trang_thai == 'ACTIVE' and (not d.ngay_ket_thuc or d.ngay_ket_thuc >= now) %}
-                                {% if ns.goi is none or (d.ngay_bat_dau and (not ns.goi.ngay_bat_dau or d.ngay_bat_dau > ns.goi.ngay_bat_dau)) %}
+                            {% if d.trang_thai == 'ACTIVE'
+                                and (not d.ngay_ket_thuc or d.ngay_ket_thuc >= now) %}
+
+                                {% if ns.goi is none
+                                    or (d.ngay_bat_dau and
+                                    (not ns.goi.ngay_bat_dau or
+                                    d.ngay_bat_dau > ns.goi.ngay_bat_dau)) %}
+
                                     {% set ns.goi = d %}
+
                                 {% endif %}
                             {% endif %}
                         {% endfor %}
+
                         <tr>
-                            <td>{{ loop.index }}</td>
-                            <td class="fw-semibold">{{ s.ten_cua_hang }}</td>
-                            <td><code>/{{ s.slug }}</code></td>
+
+                            <td>
+                                {{ (pagination.page - 1) * pagination.per_page + loop.index }}
+                            </td>
+
+                            <td class="fw-semibold">
+                                {{ s.ten_cua_hang }}
+                            </td>
+
+                            <td>
+                                <code>/{{ s.slug }}</code>
+                            </td>
+
                             <td>
                                 {% if ns.goi %}
                                     {{ ns.goi.goi_dich_vu.ten_goi }}
                                 {% else %}
-                                    <span class="text-muted">Chưa có gói hoạt động</span>
+                                    <span class="text-muted">
+                                        Chưa có gói hoạt động
+                                    </span>
                                 {% endif %}
                             </td>
+
                             <td>
                                 {% if ns.goi and ns.goi.ngay_ket_thuc %}
                                     {{ ns.goi.ngay_ket_thuc.strftime('%d/%m/%Y') }}
@@ -64,27 +184,138 @@
                                     —
                                 {% endif %}
                             </td>
+
                             <td>
                                 {% if s.trang_thai == 'ACTIVE' %}
-                                    <span class="success-text fw-semibold">Đang hoạt động</span>
-                                {% elif s.trang_thai == 'SUSPENDED' %}
-                                    <span class="danger-text fw-semibold">Tạm ngưng</span>
-                                {% elif s.trang_thai == 'PENDING' %}
-                                    <span class="warning-text fw-semibold">Chờ duyệt</span>
+
+                                    <span class="success-text fw-semibold">
+                                        <i class="fa-solid fa-circle-check"></i>
+                                        Đang hoạt động
+                                    </span>
+
+                                {% elif s.trang_thai == 'READ_ONLY' %}
+
+                                    <span class="warning-text fw-semibold">
+                                        <i class="fa-solid fa-clock"></i>
+                                        Hết hạn gói dịch vụ
+                                    </span>
+
+                                {% elif s.trang_thai == 'CLOSED' %}
+
+                                    <span class="danger-text fw-semibold">
+                                        <i class="fa-solid fa-circle-xmark"></i>
+                                        Đóng cửa
+                                    </span>
+
                                 {% else %}
-                                    {{ s.trang_thai }}
+
+                                    <span class="text-muted">
+                                        {{ s.trang_thai }}
+                                    </span>
+
                                 {% endif %}
                             </td>
+
                         </tr>
+
                         {% else %}
+
                         <tr>
-                            <td colspan="6" class="text-center text-muted py-4">Chưa có cửa hàng nào.</td>
+                            <td colspan="6" class="text-center text-muted py-4">
+                                <i class="fa-solid fa-store fa-2x mb-2 d-block"></i>
+                                Không tìm thấy cửa hàng nào.
+                            </td>
                         </tr>
+
                         {% endfor %}
+
                     </tbody>
+
                 </table>
+
             </div>
+
+            <!-- THÔNG TIN VÀ PHÂN TRANG -->
+            <div class="p-3">
+
+                <div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
+
+                    <small class="text-muted">
+                        Hiển thị
+                        {{ stores|length }}
+                        / {{ pagination.total }} cửa hàng
+                    </small>
+
+                    {% if pagination.pages > 1 %}
+
+                    <nav>
+                        <ul class="pagination justify-content-center mb-0">
+
+                            {% if pagination.has_prev %}
+                            <li class="page-item">
+                                <a class="page-link"
+                                   href="{{ url_for(
+                                       'platform_admin.quan_ly_cua_hang',
+                                       page=pagination.prev_num,
+                                       q=q,
+                                       tab=tab
+                                   ) }}">
+                                    Trước
+                                </a>
+                            </li>
+                            {% endif %}
+
+                            {% for p in pagination.iter_pages() %}
+
+                                {% if p %}
+
+                                <li class="page-item {% if p == pagination.page %}active{% endif %}">
+                                    <a class="page-link"
+                                       href="{{ url_for(
+                                           'platform_admin.quan_ly_cua_hang',
+                                           page=p,
+                                           q=q,
+                                           tab=tab
+                                       ) }}">
+                                        {{ p }}
+                                    </a>
+                                </li>
+
+                                {% else %}
+
+                                <li class="page-item disabled">
+                                    <span class="page-link">...</span>
+                                </li>
+
+                                {% endif %}
+
+                            {% endfor %}
+
+                            {% if pagination.has_next %}
+                            <li class="page-item">
+                                <a class="page-link"
+                                   href="{{ url_for(
+                                       'platform_admin.quan_ly_cua_hang',
+                                       page=pagination.next_num,
+                                       q=q,
+                                       tab=tab
+                                   ) }}">
+                                    Sau
+                                </a>
+                            </li>
+                            {% endif %}
+
+                        </ul>
+                    </nav>
+
+                    {% endif %}
+
+                </div>
+
+            </div>
+
         </div>
+
     </main>
 </div>
 {% endblock %}

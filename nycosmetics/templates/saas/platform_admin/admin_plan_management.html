@@ -5,14 +5,35 @@
 {% block content %}
 <div class="app-container">
     <aside class="sidebar">
-        <a href="{{ url_for('platform_admin.dashboard') }}" class="btn btn-primary">
-            📊 Tổng quan
+        <a href="{{ url_for('platform_admin.dashboard') }}"
+           class="btn btn-primary">
+            Tổng quan nền tảng
         </a>
-        <a href="{{ url_for('platform_admin.quan_ly_goi_dich_vu') }}" class="btn btn-primary-active">
-            💎 Quản lý gói dịch vụ
+
+        <a
+            href="{{ url_for('platform_admin.quan_ly_thanh_toan') }}"
+            class="btn btn-primary payment-menu"
+        >
+            <span>Quản lý thanh toán</span>
+
+            <span class="payment-badge">
+                {{ pending_payments }}
+            </span>
         </a>
-        <a href="{{ url_for('platform_admin.quan_ly_cua_hang') }}" class="btn btn-primary">
-            🏪 Quản lý cửa hàng
+
+        <a href="{{ url_for('platform_admin.quan_ly_cua_hang') }}"
+           class="btn btn-primary">
+            Quản lý cửa hàng
+        </a>
+
+        <a href="{{ url_for('platform_admin.quan_ly_goi_dich_vu') }}"
+           class="btn btn-primary-active">
+            Quản lý gói dịch vụ
+        </a>
+
+        <a href="{{ url_for('platform_admin.quan_ly_tai_khoan') }}"
+           class="btn btn-primary">
+            Quản lý tài khoản
         </a>
     </aside>
 
@@ -26,6 +47,59 @@
         </div>
 
         <div class="dashboard-table-card">
+            <!-- TÌM KIẾM VÀ LỌC -->
+            <form method="GET"
+                  action="{{ url_for('platform_admin.quan_ly_goi_dich_vu') }}"
+                  class="p-3">
+
+                <div class="row g-3 align-items-center">
+
+                    <!-- Tìm kiếm -->
+                    <div class="col-md-7">
+                        <input type="text"
+                               name="q"
+                               class="form-control"
+                               placeholder="Nhập tên gói dịch vụ..."
+                               value="{{ q }}">
+                    </div>
+
+                    <!-- Lọc thời hạn -->
+                    <div class="col-md-3">
+                        <div class="input-group">
+                            <input type="number"
+                                   name="thoi_han"
+                                   class="form-control"
+                                   min="1"
+                                   placeholder="Nhập thời hạn"
+                                   value="{{ thoi_han }}">
+
+                            <select name="don_vi" class="form-select"
+                                    style="max-width: 110px;">
+                                <option value="ngay"
+                                    {% if don_vi == 'ngay' %}selected{% endif %}>
+                                    Ngày
+                                </option>
+
+                                <option value="thang"
+                                    {% if don_vi == 'thang' %}selected{% endif %}>
+                                    Tháng
+                                </option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <!-- Nút tìm kiếm -->
+                    <div class="col-md-2">
+                        <button type="submit"
+                                class="btn btn-success w-100">
+                            <i class="fa-solid fa-magnifying-glass"></i>
+                            Tìm kiếm
+                        </button>
+                    </div>
+
+                </div>
+            </form>
+
             <div class="table-responsive">
                 <table class="table align-middle">
                     <thead>
@@ -36,7 +110,6 @@
                             <th>Thời hạn (ngày)</th>
                             <th>Giới hạn NV</th>
                             <th>Giới hạn SP</th>
-                            <th>Giới hạn CH</th>
                             <th>Thao tác</th>
                         </tr>
                     </thead>
@@ -49,7 +122,6 @@
                             <td>{{ goi.thoi_han_ngay }}</td>
                             <td>{{ goi.gioi_han_nhan_vien or 'Không giới hạn' }}</td>
                             <td>{{ goi.gioi_han_san_pham or 'Không giới hạn' }}</td>
-                            <td>{{ goi.gioi_han_cua_hang or 'Không giới hạn' }}</td>
                             <td>
                                 <button type="button" class="btn btn-sm btn-outline-primary"
                                         data-bs-toggle="modal"
@@ -91,10 +163,6 @@
                                                     <label class="form-label">Giới hạn SP</label>
                                                     <input type="number" name="gioi_han_san_pham" class="form-control" value="{{ goi.gioi_han_san_pham or '' }}" placeholder="Trống = KGH">
                                                 </div>
-                                                <div class="col-4">
-                                                    <label class="form-label">Giới hạn CH</label>
-                                                    <input type="number" name="gioi_han_cua_hang" class="form-control" value="{{ goi.gioi_han_cua_hang or '' }}" placeholder="Trống = KGH">
-                                                </div>
                                             </div>
                                             <div class="mb-2">
                                                 <label class="form-label">Mô tả</label>
@@ -111,12 +179,91 @@
                         </div>
                         {% else %}
                         <tr>
-                            <td colspan="8" class="text-center text-muted py-4">Chưa có gói dịch vụ nào.</td>
+                            <td colspan="7" class="text-center text-muted py-4">Chưa có gói dịch vụ nào.</td>
                         </tr>
                         {% endfor %}
                     </tbody>
                 </table>
             </div>
+        </div>
+
+        <!-- FOOTER PHÂN TRANG -->
+        <div class="d-flex justify-content-between align-items-center flex-wrap gap-3 p-3 border-top">
+
+            <!-- Tổng số gói -->
+            <div class="text-muted small">
+                Hiển thị
+                <strong>{{ pagination.total }}</strong>
+                gói dịch vụ
+
+                {% if pagination.total > 0 %}
+                    | Trang {{ pagination.page }}/{{ pagination.pages }}
+                {% endif %}
+            </div>
+
+            <!-- Các nút phân trang -->
+            {% if pagination.pages > 1 %}
+            <nav>
+                <ul class="pagination pagination-sm mb-0">
+
+                    <!-- Trang trước -->
+                    <li class="page-item {% if not pagination.has_prev %}disabled{% endif %}">
+                        <a class="page-link"
+                           href="{{ url_for(
+                               'platform_admin.quan_ly_goi_dich_vu',
+                               page=pagination.prev_num,
+                               q=q,
+                               thoi_han=thoi_han
+                           ) }}">
+                            <i class="fa-solid fa-chevron-left"></i>
+                        </a>
+                    </li>
+
+                    <!-- Số trang -->
+                    {% for p in pagination.iter_pages(
+                        left_edge=1,
+                        right_edge=1,
+                        left_current=2,
+                        right_current=2
+                    ) %}
+
+                        {% if p %}
+                            <li class="page-item {% if p == pagination.page %}active{% endif %}">
+                                <a class="page-link"
+                                   href="{{ url_for(
+                                       'platform_admin.quan_ly_goi_dich_vu',
+                                       page=p,
+                                       q=q,
+                                       thoi_han=thoi_han
+                                   ) }}">
+                                    {{ p }}
+                                </a>
+                            </li>
+                        {% else %}
+                            <li class="page-item disabled">
+                                <span class="page-link">...</span>
+                            </li>
+                        {% endif %}
+
+                    {% endfor %}
+
+                    <!-- Trang tiếp -->
+                    <li class="page-item {% if not pagination.has_next %}disabled{% endif %}">
+                        <a class="page-link"
+                           href="{{ url_for(
+                               'platform_admin.quan_ly_goi_dich_vu',
+                               page=pagination.next_num,
+                               q=q,
+                               thoi_han=thoi_han
+                           ) }}">
+                            <i class="fa-solid fa-chevron-right"></i>
+                        </a>
+                    </li>
+
+                </ul>
+            </nav>
+            {% endif %}
+
         </div>
     </main>
 </div>
@@ -152,10 +299,6 @@
                         <div class="col-4">
                             <label class="form-label">Giới hạn SP</label>
                             <input type="number" name="gioi_han_san_pham" class="form-control" placeholder="Trống = KGH">
-                        </div>
-                        <div class="col-4">
-                            <label class="form-label">Giới hạn CH</label>
-                            <input type="number" name="gioi_han_cua_hang" class="form-control" placeholder="Trống = KGH">
                         </div>
                     </div>
                     <div class="mb-2">

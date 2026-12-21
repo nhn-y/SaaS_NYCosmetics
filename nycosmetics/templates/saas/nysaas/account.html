@@ -1,59 +1,199 @@
+
 {% extends 'saas/base.html' %}
 
 {% block title %}Thông tin tài khoản | NYSaaS{% endblock %}
 
 {% block content %}
+
 <div class="app-container">
+
+    <!-- SIDEBAR -->
     <aside class="sidebar">
-        <a href="{{ url_for('nysaas.dashboard') }}" class="btn btn-primary">
+
+        <a href="{{ url_for('nysaas.dashboard') }}"
+           class="btn btn-primary">
             📊 Tổng quan
         </a>
-        <a href="{{ url_for('nysaas.quan_ly_cua_hang') }}" class="btn btn-primary">
+
+        <a href="{{ url_for('nysaas.quan_ly_cua_hang') }}"
+           class="btn btn-primary">
             🏪 Quản lý cửa hàng
         </a>
-        <a href="{{ url_for('nysaas.lich_su_dang_ky') }}" class="btn btn-primary">
+
+        <a href="{{ url_for('nysaas.lich_su_dang_ky') }}"
+           class="btn btn-primary">
             📋 Lịch sử đăng ký
         </a>
-        <a href="{{ url_for('public.home') }}" class="btn btn-primary">
-            💎 Xem gói dịch vụ
-        </a>
-        <a href="{{ url_for('nysaas.account') }}" class="btn btn-primary-active">
+
+        <a href="{{ url_for('nysaas.account') }}"
+           class="btn btn-primary-active">
             ⚙️ Tài khoản
         </a>
+
+        <a href="{{ url_for('public.home') }}"
+           class="btn btn-primary">
+            💎 Xem gói dịch vụ
+        </a>
+
     </aside>
 
+    <!-- MAIN CONTENT -->
     <main class="main-content">
-        <div class="title mb-4">
+        <div class="text-center mb-4">
             <h2 class="fw-bold">Thông tin tài khoản</h2>
         </div>
 
-        <div class="card border-0 shadow-sm p-4" style="max-width: 640px; border-radius: 16px;">
-            <form method="POST" action="{{ url_for('nysaas.account') }}">
-                <div class="mb-3">
-                    <label class="form-label fw-semibold">Họ và tên <span class="text-danger">*</span></label>
-                    <input type="text" name="ho_ten" class="form-control" value="{{ tai_khoan.ho_ten }}" required>
-                </div>
+        <div class="account-form-wrapper">
 
-                <div class="mb-3">
-                    <label class="form-label fw-semibold">Số điện thoại <span class="text-danger">*</span></label>
-                    <input type="tel" name="so_dien_thoai" class="form-control" pattern="0[0-9]{9,10}" value="{{ tai_khoan.so_dien_thoai or '' }}" required>
-                </div>
+            <div class="card account-form-card border-0 shadow-sm p-4">
 
-                <div class="mb-4">
-                    <label class="form-label fw-semibold">Email <span class="text-danger">*</span></label>
-                    <input type="email" name="email" class="form-control" value="{{ tai_khoan.email }}" required>
-                </div>
+                <form method="POST"
+                      action="{{ url_for('nysaas.account') }}">
 
-                <div class="d-flex justify-content-end gap-2">
-                    <a href="{{ url_for('nysaas.dashboard') }}" class="btn btn-outline-secondary">
-                        Quay lại
-                    </a>
-                    <button type="submit" class="btn btn-primary px-4">
-                        Lưu thay đổi
-                    </button>
-                </div>
-            </form>
+                    <!-- THÔNG TIN CÁ NHÂN -->
+                    <h5 class="fw-bold mb-3">
+                        <i class="fa-solid fa-user me-2"></i>
+                        Thông tin cá nhân
+                    </h5>
+
+                    <!-- Username -->
+                    <div class="mb-4">
+                        <label class="form-label fw-semibold">
+                            Tên đăng nhập
+                            <span class="text-danger">*</span>
+                        </label>
+
+                        <input type="text"
+                               name="username"
+                               class="form-control"
+                               value="{{ tai_khoan.username }}"
+                               maxlength="100"
+                               placeholder="Nhập tên đăng nhập"
+                               required>
+                    </div>
+
+                    <!-- Họ tên -->
+                    <div class="mb-4">
+                        <label class="form-label fw-semibold">
+                            Họ và tên
+                            <span class="text-danger">*</span>
+                        </label>
+
+                        <input type="text"
+                               name="ho_ten"
+                               class="form-control"
+                               maxlength="150"
+                               value="{{ tai_khoan.ho_ten }}"
+                               placeholder="Nhập họ và tên"
+                               required>
+                    </div>
+
+                    <!-- Số điện thoại -->
+                    <div class="mb-4">
+                        <label class="form-label fw-semibold">
+                            Số điện thoại
+                        </label>
+
+                        <input type="tel"
+                               name="so_dien_thoai"
+                               class="form-control"
+                               pattern="0[0-9]{9}"
+                               title="Số điện thoại phải bắt đầu bằng 0 và gồm 10 chữ số!"
+                               value="{{ tai_khoan.so_dien_thoai or '' }}"
+                               placeholder="Nhập số điện thoại">
+                    </div>
+
+                    <!-- Email -->
+                    <div class="mb-4">
+                        <label class="form-label fw-semibold">
+                            Email
+                            <span class="text-danger">*</span>
+                        </label>
+
+                        <input type="email"
+                               name="email"
+                               class="form-control"
+                               maxlength="150"
+                               value="{{ tai_khoan.email }}"
+                               placeholder="Nhập email"
+                               required>
+                    </div>
+
+                    <hr class="my-4">
+
+                    <!-- ĐỔI MẬT KHẨU -->
+                    <h5 class="fw-bold mb-3">
+                        <i class="fa-solid fa-lock me-2"></i>
+                        Đổi mật khẩu
+                    </h5>
+
+                    <div class="alert alert-info">
+                        <i class="fa-solid fa-circle-info me-1"></i>
+
+                        Nếu không muốn đổi mật khẩu,
+                        hãy để trống cả hai ô bên dưới.
+                    </div>
+
+                    <!-- Mật khẩu mới -->
+                    <div class="mb-4">
+                        <label class="form-label fw-semibold">
+                            Mật khẩu mới
+                        </label>
+
+                        <input type="password"
+                               name="mat_khau_moi"
+                               id="mat_khau_moi"
+                               class="form-control"
+                               placeholder="Nhập mật khẩu mới"
+                               autocomplete="new-password">
+
+                        <small class="text-muted">
+                            Mật khẩu phải có ít nhất 8 ký tự,
+                            gồm chữ hoa, chữ thường, số
+                            và ký tự đặc biệt (@$!%*?&).
+                        </small>
+                    </div>
+
+                    <!-- Xác nhận mật khẩu -->
+                    <div class="mb-4">
+                        <label class="form-label fw-semibold">
+                            Nhập lại mật khẩu mới
+                        </label>
+
+                        <input type="password"
+                               name="xac_nhan_mat_khau"
+                               id="xac_nhan_mat_khau"
+                               class="form-control"
+                               placeholder="Nhập lại mật khẩu mới"
+                               autocomplete="new-password">
+                    </div>
+
+                    <hr class="my-4">
+
+                    <!-- BUTTON -->
+                    <div class="d-flex justify-content-end gap-2">
+
+                        <a href="{{ url_for('nysaas.dashboard') }}"
+                           class="btn btn-outline-secondary px-4">
+                            Quay lại
+                        </a>
+
+                        <button type="submit"
+                                class="btn btn-primary px-4">
+                            <i class="fa-solid fa-floppy-disk me-1"></i>
+                            Lưu thay đổi
+                        </button>
+
+                    </div>
+
+                </form>
+
+            </div>
+
         </div>
+
     </main>
+
 </div>
+
 {% endblock %}

@@ -985,3 +985,83 @@ def delete_or_deactivate(model, record_id, cua_hang_id=None, soft=True):
     else:
         db.session.delete(obj)
     _commit(); return True
+
+def get_active_subscription(cua_hang_id):
+
+    now = datetime.utcnow()
+
+    return DangKyDichVu.query.filter(
+        DangKyDichVu.cua_hang_id == cua_hang_id,
+        DangKyDichVu.trang_thai == 'ACTIVE',
+        DangKyDichVu.ngay_bat_dau <= now,
+        DangKyDichVu.ngay_ket_thuc > now
+    ).order_by(
+        DangKyDichVu.ngay_bat_dau.desc()
+    ).first()
+
+def kiem_tra_gioi_han_nhan_vien(cua_hang_id):
+
+    # 1. Lấy gói dịch vụ đang sử dụng
+    dang_ky = get_active_subscription(cua_hang_id)
+
+    if not dang_ky:
+        return False, "Cửa hàng chưa có gói dịch vụ đang hoạt động!"
+
+    # 2. Lấy giới hạn nhân viên của gói
+    gioi_han = dang_ky.goi_dich_vu.gioi_han_nhan_vien
+
+    # NULL = Không giới hạn
+    if gioi_han is None:
+        return True, None
+
+    # 3. Đếm tổng Admin cửa hàng + Nhân viên
+    tong_nhan_su = User.query.filter(
+        User.cua_hang_id == cua_hang_id,
+        User.userRole.in_([
+            UserRole.ADMIN,
+            UserRole.NHAN_VIEN
+        ])
+    ).count()
+
+    # 4. Kiểm tra giới hạn
+    if tong_nhan_su >= gioi_han:
+        return False, (
+            f"Gói dịch vụ hiện tại chỉ cho phép tối đa "
+            f"{gioi_han} tài khoản nhân sự "
+            f"(bao gồm Admin cửa hàng và nhân viên). "
+            f"Cửa hàng hiện đã có {tong_nhan_su} tài khoản."
+        )
+
+    return True, None
+
+
+def kiem_tra_gioi_han_san_pham(cua_hang_id):
+
+    # 1. Lấy gói dịch vụ đang hoạt động
+    dang_ky = get_active_subscription(cua_hang_id)
+
+    if not dang_ky:
+        return False, "Cửa hàng chưa có gói dịch vụ đang hoạt động!"
+
+    # 2. Lấy giới hạn sản phẩm
+    gioi_han = dang_ky.goi_dich_vu.gioi_han_san_pham
+
+    # NULL = Không giới hạn
+    if gioi_han is None:
+        return True, None
+
+    # 3. Đếm tổng sản phẩm của cửa hàng
+    tong_san_pham = SanPham.query.filter_by(
+        cua_hang_id=cua_hang_id
+    ).count()
+
+    # 4. Kiểm tra giới hạn
+    if tong_san_pham >= gioi_han:
+        return False, (
+            f"Gói dịch vụ hiện tại chỉ cho phép tối đa "
+            f"{gioi_han} sản phẩm. "
+            f"Cửa hàng hiện đã có {tong_san_pham} sản phẩm. "
+            f"Vui lòng nâng cấp gói dịch vụ để thêm sản phẩm!"
+        )
+
+    return True, None

@@ -281,11 +281,6 @@ def register_routes(app):
 
         force_login = request.args.get("force_login") == "1"
 
-        print("LOGIN URL:", request.url)
-        print("ENDPOINT:", request.endpoint)
-        print("FORCE LOGIN:", force_login)
-        print("AUTHENTICATED:", current_user.is_authenticated)
-
         if current_user.is_authenticated and not force_login:
             return redirect(
                 url_for('admin')
@@ -1256,179 +1251,103 @@ def register_routes(app):
             total_pages=total_pages
         )
 
-    @tenant_route(
-        "/admin/tai-khoan/them",
-        methods=["GET", "POST"]
-    )
+    @tenant_route("/admin/tai-khoan/them", methods=["GET", "POST"])
     @login_required
     def them_tai_khoan():
-
         if current_user.userRole != UserRole.ADMIN:
-            flash(
-                "Bạn không có quyền thực hiện chức năng này!",
-                "danger"
-            )
-
-            return redirect(
-                url_for("account_management")
-            )
+            flash("Bạn không có quyền thực hiện chức năng này!", "danger")
+            return redirect(url_for("account_management"))
 
         if request.method == "POST":
-
-            name = request.form.get(
-                "name",
-                ""
-            ).strip()
-
-            username = request.form.get(
-                "username",
-                ""
-            ).strip()
-
-            password = request.form.get(
-                "password",
-                ""
-            )
-
-            email = request.form.get(
-                "email",
-                ""
-            ).strip()
-
-            dien_thoai = request.form.get(
-                "dienThoai",
-                ""
-            ).strip()
-
-            role = request.form.get(
-                "role",
-                ""
-            ).strip()
-
-            if not name:
-                flash(
-                    "Vui lòng nhập họ tên!",
-                    "danger"
-                )
-
-                return redirect(
-                    url_for("them_tai_khoan")
-                )
-
-            if not username:
-                flash(
-                    "Vui lòng nhập username!",
-                    "danger"
-                )
-
-                return redirect(
-                    url_for("them_tai_khoan")
-                )
-
-            if not password:
-                flash(
-                    "Vui lòng nhập mật khẩu!",
-                    "danger"
-                )
-
-                return redirect(
-                    url_for("them_tai_khoan")
-                )
-
-            if role not in [
-                "admin",
-                "nhanVien"
-            ]:
-                flash(
-                    "Loại tài khoản không hợp lệ!",
-                    "danger"
-                )
-
-                return redirect(
-                    url_for("them_tai_khoan")
-                )
+            name = request.form.get("name", "").strip()
+            username = request.form.get("username", "").strip()
+            password = request.form.get("password", "").strip()
+            email = request.form.get("email", "").strip()
+            dien_thoai = request.form.get("dienThoai", "").strip()
+            role = request.form.get("role", "").strip()
 
             store_id = g.cua_hang.id
 
-            if User.query.filter_by(username=username, cua_hang_id=store_id).first():
-                flash("Username đã tồn tại!","danger")
+            if not name or not username or not password:
+                flash("Vui lòng nhập đầy đủ thông tin bắt buộc!", "danger")
                 return redirect(url_for("them_tai_khoan"))
 
-            if email:
-                if User.query.filter_by(email=email, cua_hang_id=store_id).first():
-                    flash("Email đã tồn tại!","danger")
-                    return redirect(url_for("them_tai_khoan"))
+            if role not in ["admin", "nhanVien"]:
+                flash("Loại tài khoản không hợp lệ!", "danger")
+                return redirect(url_for("them_tai_khoan"))
 
-            if dien_thoai:
-                if User.query.filter_by(dienThoai=dien_thoai, cua_hang_id=store_id).first():
-                    flash("Số điện thoại đã tồn tại!","danger")
-                    return redirect(url_for("them_tai_khoan"))
+            hop_le, thong_bao = dao.kiem_tra_gioi_han_nhan_vien(store_id)
+
+            if not hop_le:
+                flash(thong_bao, "danger")
+                return redirect(url_for("account_management"))
+
+            if User.query.filter_by(
+                    cua_hang_id=store_id,
+                    username=username
+            ).first():
+                flash("Tên đăng nhập đã tồn tại!", "danger")
+                return redirect(url_for("them_tai_khoan"))
+
+            if email and User.query.filter_by(
+                    cua_hang_id=store_id,
+                    email=email
+            ).first():
+                flash("Email đã được sử dụng!", "danger")
+                return redirect(url_for("them_tai_khoan"))
+
+            if dien_thoai and User.query.filter_by(
+                    cua_hang_id=store_id,
+                    dienThoai=dien_thoai
+            ).first():
+                flash("Số điện thoại đã được sử dụng!", "danger")
+                return redirect(url_for("them_tai_khoan"))
 
             password_hash = generate_password_hash(password)
 
             try:
                 if role == "admin":
                     user = Admin(
-                        cua_hang_id=store_id,
-                        name=name,
                         username=username,
                         password=password_hash,
-                        userRole=UserRole.ADMIN,
-                        avatar=None,
+                        name=name,
                         email=email or None,
                         dienThoai=dien_thoai or None,
+                        cua_hang_id=store_id,
+                        userRole=UserRole.ADMIN,
                         type="admin",
                         maAdmin=dao.generate_admin_code()
                     )
 
-                # TẠO NHÂN VIÊN
                 else:
                     user = NhanVien(
-                        cua_hang_id=store_id,
-                        name=name,
                         username=username,
                         password=password_hash,
-                        userRole=UserRole.NHAN_VIEN,
-                        avatar=None,
+                        name=name,
                         email=email or None,
                         dienThoai=dien_thoai or None,
+                        cua_hang_id=store_id,
+                        userRole=UserRole.NHAN_VIEN,
                         type="nhanVien",
                         maNhanVien=dao.generate_employee_code(),
+                        chucVu="Nhân viên",
                         trangThai=True
                     )
+
                 db.session.add(user)
                 db.session.commit()
 
-                flash(
-                    "Thêm tài khoản thành công!",
-                    "success"
-                )
-
-                return redirect(
-                    url_for(
-                        "account_management"
-                    )
-                )
+                flash("Thêm tài khoản thành công!", "success")
+                return redirect(url_for("account_management"))
 
             except Exception as e:
                 db.session.rollback()
-                print(
-                    "Lỗi thêm tài khoản:",
-                    e
-                )
+                print("Lỗi thêm tài khoản:", e)
 
-                flash(
-                    "Không thể thêm tài khoản!",
-                    "danger"
-                )
+                flash("Có lỗi xảy ra khi thêm tài khoản!", "danger")
+                return redirect(url_for("them_tai_khoan"))
 
-                return redirect(
-                    url_for("them_tai_khoan")
-                )
-
-        return render_template(
-            "admin/them_tai_khoan.html"
-        )
+        return render_template("admin/them_tai_khoan.html")
 
     @tenant_route(
         "/admin/tai-khoan/sua/<int:user_id>",
@@ -2439,9 +2358,7 @@ def register_routes(app):
 
     @app.context_processor
     def low_stock_product():
-
         cua_hang = getattr(g, "cua_hang", None)
-
         low_stock_count = 0
 
         if cua_hang:
@@ -2457,8 +2374,6 @@ def register_routes(app):
     @tenant_route("/admin/san-pham/them", methods=["GET", "POST"])
     @login_required
     def add_product():
-
-        # KIỂM TRA QUYỀN
         if current_user.userRole not in (
                 UserRole.ADMIN,
                 UserRole.NHAN_VIEN
@@ -2469,50 +2384,34 @@ def register_routes(app):
             )
             return redirect(url_for("product_management"))
 
-        # LẤY DANH MỤC VÀ THƯƠNG HIỆU
         categories = dao.load_categories(g.cua_hang.id)
         brands = dao.load_brands(g.cua_hang.id)
 
         if request.method == "POST":
-
-            # LẤY DỮ LIỆU FORM
-            ten_san_pham = request.form.get(
-                "tenSanPham", ""
-            ).strip()
-
+            ten_san_pham = request.form.get("tenSanPham", "").strip()
             ma_danh_muc = request.form.get("maDanhMuc")
             ma_thuong_hieu = request.form.get("maThuongHieu")
-
             gia_ban = request.form.get("giaBan")
             gia_nhap = request.form.get("giaNhap")
-
             so_luong = request.form.get("soLuong", 0)
             ton_toi_thieu = request.form.get("tonToiThieu", 0)
-
             mo_ta = request.form.get("moTa")
             thanh_phan = request.form.get("thanhPhan")
             cong_dung = request.form.get("congDung")
-
             image_file = request.files.get("hinhAnh")
 
             try:
-                # KIỂM TRA THÔNG TIN BẮT BUỘC
                 if not ten_san_pham:
                     raise ValueError("Vui lòng nhập tên sản phẩm!")
-
                 if not ma_danh_muc:
                     raise ValueError("Vui lòng chọn danh mục!")
-
                 if not ma_thuong_hieu:
                     raise ValueError("Vui lòng chọn thương hiệu!")
-
                 if gia_ban is None or gia_ban.strip() == "":
                     raise ValueError("Vui lòng nhập giá bán!")
-
                 if gia_nhap is None or gia_nhap.strip() == "":
                     raise ValueError("Vui lòng nhập giá nhập!")
 
-                # CHUYỂN ĐỔI VÀ KIỂM TRA SỐ LIỆU
                 gia_ban = float(gia_ban)
                 gia_nhap = float(gia_nhap)
                 so_luong = int(so_luong)
@@ -2520,55 +2419,41 @@ def register_routes(app):
 
                 if gia_ban < 0 or gia_nhap < 0:
                     raise ValueError("Giá sản phẩm không được âm!")
-
                 if so_luong < 0 or ton_toi_thieu < 0:
                     raise ValueError("Số lượng không được âm!")
 
-                # TÌM DANH MỤC THEO MÃ DM HOẶC ID
-                danh_muc = dao.get_category_by_id(
-                    ma_danh_muc,
-                    g.cua_hang.id
-                )
+                hop_le, thong_bao = dao.kiem_tra_gioi_han_san_pham(g.cua_hang.id)
+                if not hop_le:
+                    raise ValueError(thong_bao)
+
+                danh_muc = dao.get_category_by_id(ma_danh_muc, g.cua_hang.id)
 
                 if not danh_muc:
                     raise ValueError("Không tìm thấy danh mục đã chọn!")
 
-                # TÌM THƯƠNG HIỆU THEO MÃ TH HOẶC ID
-                thuong_hieu = dao.get_brand_by_id(
-                    ma_thuong_hieu,
-                    g.cua_hang.id
-                )
+                thuong_hieu = dao.get_brand_by_id(ma_thuong_hieu, g.cua_hang.id)
 
                 if not thuong_hieu:
                     raise ValueError("Không tìm thấy thương hiệu đã chọn!")
 
-                # SINH MÃ SẢN PHẨM
                 ma_san_pham = dao.generate_product_code(cua_hang_id=g.cua_hang.id)
 
                 # UPLOAD ẢNH LÊN CLOUDINARY
                 image_url = None
 
                 if image_file and image_file.filename:
-                    image_url = upload_product_image(
-                        image_file,
-                        ma_san_pham
-                    )
+                    image_url = upload_product_image(image_file, ma_san_pham)
 
-                # TẠO SẢN PHẨM
                 product = SanPham(
                     cua_hang_id=g.cua_hang.id,
                     maSanPham=ma_san_pham,
                     tenSanPham=ten_san_pham,
-
-                    # LƯU ID KHÓA NGOẠI, KHÔNG LƯU MÃ NGHIỆP VỤ
                     danhMuc_id=danh_muc.id,
                     thuongHieu_id=thuong_hieu.id,
-
                     giaBan=gia_ban,
                     giaNhap=gia_nhap,
                     soLuong=so_luong,
                     tonToiThieu=ton_toi_thieu,
-
                     hinhAnh=image_url,
                     moTa=mo_ta,
                     thanhPhan=thanh_phan,
@@ -2576,20 +2461,14 @@ def register_routes(app):
                     trangThai=True
                 )
 
-                # LƯU DATABASE
                 db.session.add(product)
                 db.session.commit()
-
-                flash(
-                    "Thêm sản phẩm thành công!",
-                    "success"
-                )
+                flash("Thêm sản phẩm thành công!","success")
 
                 return redirect(url_for("product_management"))
 
             except ValueError as e:
                 db.session.rollback()
-
                 flash(str(e), "danger")
 
             except Exception as e:
@@ -2597,10 +2476,7 @@ def register_routes(app):
 
                 print("Lỗi thêm sản phẩm:", e)
 
-                flash(
-                    "Không thể thêm sản phẩm. Vui lòng kiểm tra lại dữ liệu!",
-                    "danger"
-                )
+                flash("Không thể thêm sản phẩm. Vui lòng kiểm tra lại dữ liệu!","danger")
 
         return render_template(
             "admin/them_san_pham.html",

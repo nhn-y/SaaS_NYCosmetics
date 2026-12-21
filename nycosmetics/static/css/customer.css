@@ -285,6 +285,115 @@ body {
     padding: 0 5px;
 }
 
+/* ==============================
+   BỐ CỤC CHÍNH
+============================== */
+
+.app-container {
+    display: flex;
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+    box-sizing: border-box;
+}
+
+.sidebar {
+    flex: 0 0 275px;
+    width: 275px;
+    min-width: 0;
+    box-sizing: border-box;
+}
+
+.main-content {
+    flex: 1;
+    min-width: 0;
+    width: 0;
+    max-width: 100%;
+    box-sizing: border-box;
+    padding: 40px;
+}
+
+/* ==============================
+   TABLET VÀ ĐIỆN THOẠI
+============================== */
+
+@media screen and (max-width: 768px) {
+
+    .app-container {
+        display: flex;
+        flex-direction: column;
+        width: 100%;
+        max-width: 100%;
+        min-width: 0;
+        overflow-x: hidden;
+    }
+
+    /* Sidebar */
+    .sidebar {
+        display: flex !important;
+        flex-direction: row !important;
+        align-items: center;
+        justify-content: flex-start;
+
+        width: 100% !important;
+        max-width: 100% !important;
+        min-width: 0 !important;
+
+        height: auto !important;
+        min-height: unset !important;
+        flex: none !important;
+
+        overflow-x: auto !important;
+        overflow-y: hidden !important;
+
+        gap: 10px;
+        padding: 12px 15px !important;
+        box-sizing: border-box;
+    }
+
+    .sidebar .btn {
+        flex: 0 0 auto !important;
+        width: auto !important;
+        white-space: nowrap;
+        font-size: 13px;
+        padding: 10px 14px;
+    }
+
+    /* Nội dung */
+    .main-content {
+        width: 100% !important;
+        max-width: 100%;
+        min-width: 0;
+        padding: 25px 15px !important;
+        box-sizing: border-box;
+    }
+
+    .main-content h2 {
+        font-size: 24px;
+    }
+}
+
+/* ==============================
+   ĐIỆN THOẠI NHỎ
+============================== */
+
+@media screen and (max-width: 480px) {
+
+    .sidebar {
+        gap: 7px;
+        padding: 10px !important;
+    }
+
+    .sidebar .btn {
+        font-size: 12px;
+        padding: 9px 12px;
+    }
+
+    .main-content {
+        padding: 15px 10px !important;
+    }
+}
+
 
 
 

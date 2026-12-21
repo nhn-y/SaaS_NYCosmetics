@@ -1,0 +1,759 @@
+
+{% extends 'saas/base.html' %}
+
+{% block content %}
+
+<div class="app-container">
+
+    <!-- SIDEBAR -->
+    <aside class="sidebar">
+
+        <a href="{{ url_for('platform_admin.dashboard') }}"
+           class="btn btn-primary">
+            Tổng quan nền tảng
+        </a>
+
+        <a
+            href="{{ url_for('platform_admin.quan_ly_thanh_toan') }}"
+            class="btn btn-primary payment-menu"
+        >
+            <span>Quản lý thanh toán</span>
+
+            <span class="payment-badge">
+                {{ pending_payments }}
+            </span>
+        </a>
+
+        <a href="{{ url_for('platform_admin.quan_ly_cua_hang') }}"
+           class="btn btn-primary">
+            Quản lý cửa hàng
+        </a>
+
+        <a href="{{ url_for('platform_admin.quan_ly_goi_dich_vu') }}"
+           class="btn btn-primary">
+            Quản lý gói dịch vụ
+        </a>
+
+        <a href="{{ url_for('platform_admin.quan_ly_tai_khoan') }}"
+           class="btn btn-primary-active">
+            Quản lý tài khoản
+        </a>
+    </aside>
+
+
+    <!-- MAIN CONTENT -->
+    <main class="main-content">
+
+        <div class="d-flex justify-content-between align-items-center mb-4">
+            <h2 class="fw-bold mb-0">Quản lý tài khoản</h2>
+
+            <button type="button"
+                    class="btn btn-primary"
+                    data-bs-toggle="modal"
+                    data-bs-target="#addAdminModal">
+                <i class="fas fa-plus"></i>
+                Thêm tài khoản Admin
+            </button>
+        </div>
+
+        <div class="dashboard-table-card">
+            <form method="GET"
+                  action="{{ url_for('platform_admin.quan_ly_tai_khoan') }}"
+                  class="p-3">
+                <div class="row g-2 align-items-center">
+                    <div class="col-md-9">
+                        <input type="text"
+                               name="search"
+                               class="form-control"
+                               placeholder="Tìm theo username hoặc số điện thoại..."
+                               value="{{ search }}">
+                    </div>
+
+                    <div class="col-md-3 d-flex gap-2">
+                        <button type="submit" class="btn btn-primary flex-fill">
+                            <i class="fa-solid fa-magnifying-glass"></i>
+                            Tìm kiếm
+                        </button>
+                    </div>
+
+                </div>
+
+                <input type="hidden" name="tab" value="{{ current_tab }}">
+
+            </form>
+
+            <!-- TABS -->
+            <div class="order-tabs">
+
+                <a href="{{ url_for('platform_admin.quan_ly_tai_khoan',
+                                    tab='ALL',
+                                    search=search) }}"
+                   class="order-tab {{ 'active' if current_tab == 'ALL' else '' }}">
+                    Tất cả ({{ total_accounts }})
+                </a>
+
+                <a href="{{ url_for('platform_admin.quan_ly_tai_khoan',
+                                    tab='CUSTOMER',
+                                    search=search) }}"
+                   class="order-tab {{ 'active' if current_tab == 'CUSTOMER' else '' }}">
+                    Khách hàng ({{ total_customers }})
+                </a>
+
+                <a href="{{ url_for('platform_admin.quan_ly_tai_khoan',
+                                    tab='ADMIN',
+                                    search=search) }}"
+                   class="order-tab {{ 'active' if current_tab == 'ADMIN' else '' }}">
+                    Admin ({{ total_admins }})
+                </a>
+
+            </div>
+
+            <div class="table-responsive">
+
+                <table class="table">
+
+                    <thead>
+                        <tr>
+                            <th>STT</th>
+                            <th>Username</th>
+                            <th>Họ và tên</th>
+                            <th>Email</th>
+                            <th>Số điện thoại</th>
+                            <th>Loại tài khoản</th>
+                            <th>Trạng thái</th>
+                            <th>Ngày tạo</th>
+                            <th>Thao tác</th>
+                        </tr>
+                    </thead>
+
+
+                    <tbody>
+
+                        {% for tk in accounts %}
+
+                        <tr>
+
+                            <!-- STT -->
+                            <td>
+                                {{ (pagination.page - 1) * pagination.per_page + loop.index }}
+                            </td>
+
+
+                            <!-- USERNAME -->
+                            <td>
+                                <strong>{{ tk.username }}</strong>
+                            </td>
+
+
+                            <!-- FULL NAME -->
+                            <td>
+                                {{ tk.ho_ten }}
+                            </td>
+
+
+                            <!-- EMAIL -->
+                            <td>
+                                {{ tk.email }}
+                            </td>
+
+
+                            <!-- PHONE -->
+                            <td>
+                                {{ tk.so_dien_thoai or '—' }}
+                            </td>
+
+
+                            <!-- ACCOUNT TYPE -->
+                            <td>
+                                {% if tk.loai == 'CUSTOMER' %}
+
+                                    <span class="metric-badge">
+                                        Khách hàng
+                                    </span>
+
+                                {% else %}
+
+                                    <span class="rule-badge">
+                                        Admin
+                                    </span>
+
+                                {% endif %}
+                            </td>
+
+
+                            <!-- STATUS -->
+                            <td>
+
+                                {% if tk.trang_thai == 'ACTIVE' %}
+
+                                    <span class="status status-confirmed">
+                                        Hoạt động
+                                    </span>
+
+                                {% elif tk.trang_thai == 'LOCKED' %}
+
+                                    <span class="status status-cancelled">
+                                        Đã khóa
+                                    </span>
+
+                                {% else %}
+
+                                    {{ tk.trang_thai }}
+
+                                {% endif %}
+
+                            </td>
+
+
+                            <!-- CREATED DATE -->
+                            <td>
+                                {{ tk.created_at.strftime('%d/%m/%Y')
+                                   if tk.created_at else '—' }}
+                            </td>
+
+
+                            <!-- ACTION -->
+                            <td>
+                                <button type="button"
+                                        class="btn btn-sm btn-outline-primary"
+                                        data-bs-toggle="modal"
+                                        data-bs-target="#editAccountModal{{ tk.loai }}{{ tk.id }}">
+
+                                    <i class="fas fa-edit"></i>
+                                    Sửa
+
+                                </button>
+                            </td>
+
+                        </tr>
+
+
+                        {% else %}
+
+                        <!-- EMPTY DATA -->
+                        <tr>
+                            <td colspan="9" class="text-center py-4">
+                                <i class="fas fa-inbox"></i>
+                                Không tìm thấy tài khoản nào.
+                            </td>
+                        </tr>
+
+                        {% endfor %}
+
+                    </tbody>
+
+                </table>
+
+            </div>
+
+
+            <!-- PAGINATION -->
+            {% if pagination.pages > 1 %}
+
+            <div class="pagination">
+
+                <!-- FIRST PAGE -->
+                {% if pagination.has_prev %}
+
+                    <a href="{{ url_for('platform_admin.quan_ly_tai_khoan',
+                                        page=1,
+                                        tab=current_tab,
+                                        search=search) }}">
+                        <i class="fas fa-angle-double-left"></i>
+                    </a>
+
+                {% else %}
+
+                    <span class="pagination-disabled">
+                        <i class="fas fa-angle-double-left"></i>
+                    </span>
+
+                {% endif %}
+
+
+                <!-- PREVIOUS PAGE -->
+                {% if pagination.has_prev %}
+
+                    <a href="{{ url_for('platform_admin.quan_ly_tai_khoan',
+                                        page=pagination.prev_num,
+                                        tab=current_tab,
+                                        search=search) }}">
+                        <i class="fas fa-chevron-left"></i>
+                    </a>
+
+                {% else %}
+
+                    <span class="pagination-disabled">
+                        <i class="fas fa-chevron-left"></i>
+                    </span>
+
+                {% endif %}
+
+
+                <!-- PAGE NUMBERS -->
+                {% for page_num in page_numbers %}
+
+                    {% if page_num == pagination.page %}
+
+                        <a class="active">
+                            {{ page_num }}
+                        </a>
+
+                    {% else %}
+
+                        <a href="{{ url_for('platform_admin.quan_ly_tai_khoan',
+                                            page=page_num,
+                                            tab=current_tab,
+                                            search=search) }}">
+                            {{ page_num }}
+                        </a>
+
+                    {% endif %}
+
+                {% endfor %}
+
+
+                <!-- NEXT PAGE -->
+                {% if pagination.has_next %}
+
+                    <a href="{{ url_for('platform_admin.quan_ly_tai_khoan',
+                                        page=pagination.next_num,
+                                        tab=current_tab,
+                                        search=search) }}">
+                        <i class="fas fa-chevron-right"></i>
+                    </a>
+
+                {% else %}
+
+                    <span class="pagination-disabled">
+                        <i class="fas fa-chevron-right"></i>
+                    </span>
+
+                {% endif %}
+
+
+                <!-- LAST PAGE -->
+                {% if pagination.has_next %}
+
+                    <a href="{{ url_for('platform_admin.quan_ly_tai_khoan',
+                                        page=pagination.pages,
+                                        tab=current_tab,
+                                        search=search) }}">
+                        <i class="fas fa-angle-double-right"></i>
+                    </a>
+
+                {% else %}
+
+                    <span class="pagination-disabled">
+                        <i class="fas fa-angle-double-right"></i>
+                    </span>
+
+                {% endif %}
+
+            </div>
+
+            {% endif %}
+
+        </div>
+
+    </main>
+
+</div>
+
+
+<!-- ================================================= -->
+<!-- MODAL: THÊM ADMIN NYSAAS -->
+<!-- ================================================= -->
+
+<div class="modal fade"
+     id="addAdminModal"
+     tabindex="-1"
+     aria-hidden="true">
+
+    <div class="modal-dialog modal-dialog-centered">
+
+        <div class="modal-content">
+
+            <form method="POST"
+                  action="{{ url_for('platform_admin.them_admin_nysaas') }}">
+
+                <!-- HEADER -->
+                <div class="modal-header">
+
+                    <h5 class="modal-title">
+                        <i class="fas fa-user-shield"></i>
+                        Thêm tài khoản Admin
+                    </h5>
+
+                    <button type="button"
+                            class="btn-close"
+                            data-bs-dismiss="modal"
+                            aria-label="Đóng">
+                    </button>
+
+                </div>
+
+
+                <!-- BODY -->
+                <div class="modal-body">
+
+                    <div class="mb-3">
+                        <label for="add_username" class="form-label">
+                            Tên tài khoản
+                            <span class="text-danger">*</span>
+                        </label>
+
+                        <input type="text"
+                               id="add_username"
+                               name="username"
+                               class="form-control"
+                               placeholder="Nhập tên tài khoản"
+                               required>
+                    </div>
+
+                    <!-- Mật khẩu -->
+                    <div class="mb-3">
+                        <label for="password" class="form-label">
+                            Mật khẩu
+                            <span class="text-danger">*</span>
+                        </label>
+
+                        <input type="password"
+                               class="form-control"
+                               id="password"
+                               name="password"
+                               placeholder="Nhập mật khẩu"
+                               required>
+                    </div>
+
+                    <!-- Nhập lại mật khẩu -->
+                    <div class="mb-3">
+                        <label for="confirm_password" class="form-label">
+                            Nhập lại mật khẩu
+                            <span class="text-danger">*</span>
+                        </label>
+
+                        <input type="password"
+                               class="form-control"
+                               id="confirm_password"
+                               name="confirm_password"
+                               placeholder="Nhập lại mật khẩu"
+                               required>
+                    </div>
+
+
+                    <div class="mb-3">
+                        <label for="add_ho_ten" class="form-label">
+                            Họ và tên
+                            <span class="text-danger">*</span>
+                        </label>
+
+                        <input type="text"
+                               id="add_ho_ten"
+                               name="ho_ten"
+                               class="form-control"
+                               placeholder="Nhập họ và tên"
+                               required>
+                    </div>
+
+
+                    <div class="mb-3">
+                        <label for="add_email" class="form-label">
+                            Email
+                            <span class="text-danger">*</span>
+                        </label>
+
+                        <input type="email"
+                               id="add_email"
+                               name="email"
+                               class="form-control"
+                               placeholder="Nhập email"
+                               required>
+                    </div>
+
+
+                    <div class="mb-3">
+                        <label for="add_status" class="form-label">
+                            Trạng thái
+                        </label>
+
+                        <select id="add_status"
+                                name="trang_thai"
+                                class="form-select">
+
+                            <option value="ACTIVE">
+                                Hoạt động
+                            </option>
+
+                            <option value="LOCKED">
+                                Đã khóa
+                            </option>
+
+                        </select>
+                    </div>
+
+                </div>
+
+
+                <!-- FOOTER -->
+                <div class="modal-footer">
+
+                    <button type="button"
+                            class="btn btn-secondary"
+                            data-bs-dismiss="modal">
+                        Hủy
+                    </button>
+
+                    <button type="submit" class="btn btn-primary">
+                        <i class="fas fa-plus"></i>
+                        Thêm Admin
+                    </button>
+
+                </div>
+
+            </form>
+
+        </div>
+
+    </div>
+
+</div>
+
+
+
+<!-- ================================================= -->
+<!-- MODAL: CHỈNH SỬA TÀI KHOẢN -->
+<!-- ================================================= -->
+
+{% for tk in accounts %}
+
+<div class="modal fade"
+     id="editAccountModal{{ tk.loai }}{{ tk.id }}"
+     tabindex="-1"
+     aria-hidden="true">
+
+    <div class="modal-dialog modal-dialog-centered">
+
+        <div class="modal-content">
+            <form method="POST"
+                  action="{{ url_for(
+                      'platform_admin.sua_tai_khoan',
+                      loai=tk.loai,
+                      id=tk.id
+                  ) }}">
+                <!-- HEADER -->
+                <div class="modal-header">
+
+                    <h5 class="modal-title">
+
+                        {% if tk.loai == 'CUSTOMER' %}
+
+                            Chỉnh sửa tài khoản khách hàng
+
+                        {% else %}
+
+                            Chỉnh sửa tài khoản Admin
+
+                        {% endif %}
+
+                    </h5>
+
+                    <button type="button"
+                            class="btn-close"
+                            data-bs-dismiss="modal"
+                            aria-label="Đóng">
+                    </button>
+
+                </div>
+
+
+                <!-- BODY -->
+                <div class="modal-body">
+
+                    <!-- USERNAME -->
+                    <div class="mb-3">
+
+                        <label for="username{{ tk.loai }}{{ tk.id }}"
+                               class="form-label">
+                            Tên tài khoản
+                            <span class="text-danger">*</span>
+                        </label>
+
+                        <input type="text"
+                               id="username{{ tk.loai }}{{ tk.id }}"
+                               name="username"
+                               maxlength="100"
+                               class="form-control"
+                               value="{{ tk.username }}"
+                               placeholder="Nhập tên tài khoản"
+                               required>
+
+                    </div>
+
+                    <!-- FULL NAME -->
+                    <div class="mb-3">
+
+                        <label for="hoten{{ tk.loai }}{{ tk.id }}"
+                               class="form-label">
+                            Họ và tên
+                            <span class="text-danger">*</span>
+                        </label>
+
+                        <input type="text"
+                               id="hoten{{ tk.loai }}{{ tk.id }}"
+                               name="ho_ten"
+                               maxlength="150"
+                               class="form-control"
+                               value="{{ tk.ho_ten }}"
+                               placeholder="Nhập họ và tên"
+                               required>
+
+                    </div>
+
+
+                    <!-- EMAIL -->
+                    <div class="mb-3">
+
+                        <label for="email{{ tk.loai }}{{ tk.id }}"
+                               class="form-label">
+                            Email
+                            <span class="text-danger">*</span>
+                        </label>
+
+                        <input type="email"
+                               id="email{{ tk.loai }}{{ tk.id }}"
+                               name="email"
+                               maxlength="150"
+                               class="form-control"
+                               value="{{ tk.email }}"
+                               placeholder="Nhập địa chỉ email"
+                               required>
+
+                    </div>
+
+                    <!-- Mật khẩu mới -->
+                    <div class="mb-3">
+                        <label for="mat_khau_moi" class="form-label">
+                            Mật khẩu mới
+                        </label>
+
+                        <input type="password"
+                               class="form-control"
+                               id="mat_khau_moi"
+                               name="mat_khau_moi"
+                               placeholder="Nhập mật khẩu mới">
+
+                        <small class="text-muted">
+                            Để trống nếu bạn không muốn thay đổi mật khẩu.
+                        </small>
+                    </div>
+
+                    <!-- Nhập lại mật khẩu mới -->
+                    <div class="mb-3">
+                        <label for="xac_nhan_mat_khau" class="form-label">
+                            Nhập lại mật khẩu mới
+                        </label>
+
+                        <input type="password"
+                               class="form-control"
+                               id="xac_nhan_mat_khau"
+                               name="xac_nhan_mat_khau"
+                               placeholder="Nhập lại mật khẩu mới">
+
+                        <small class="text-muted">
+                            Để trống nếu bạn không muốn thay đổi mật khẩu.
+                        </small>
+                    </div>
+
+
+
+                    <!-- PHONE: CUSTOMER ONLY -->
+                    {% if tk.loai == 'CUSTOMER' %}
+
+                    <div class="mb-3">
+
+                        <label for="phone{{ tk.id }}"
+                               class="form-label">
+                            Số điện thoại
+                        </label>
+
+                        <input type="text"
+                               id="phone{{ tk.id }}"
+                               name="so_dien_thoai"
+                               class="form-control"
+                               pattern="^0\d{9}$"
+                               title="Số điện thoại phải bắt đầu bằng 0 và gồm 10 chữ số!"
+                               value="{{ tk.so_dien_thoai or '' }}"
+                               placeholder="Nhập số điện thoại"
+                        >
+
+                    </div>
+
+                    {% endif %}
+
+
+                    <!-- STATUS -->
+                    <div class="mb-3">
+
+                        <label for="status{{ tk.loai }}{{ tk.id }}"
+                               class="form-label">
+                            Trạng thái
+                        </label>
+
+                        <select id="status{{ tk.loai }}{{ tk.id }}"
+                                name="trang_thai"
+                                class="form-select">
+                            {% if tk.trang_thai == 'ACTIVE' %}
+                                <option value="ACTIVE" selected>
+                                    Hoạt động
+                                </option>
+                            {% else %}
+                                <option value="ACTIVE">
+                                    Hoạt động
+                                </option>
+                            {% endif %}
+
+                            {% if tk.trang_thai == 'LOCKED' %}
+                                <option value="LOCKED" selected>
+                                    Đã khóa
+                                </option>
+                            {% else %}
+                                <option value="LOCKED">
+                                    Đã khóa
+                                </option>
+                            {% endif %}
+
+                        </select>
+
+                    </div>
+
+                </div>
+
+
+                <!-- FOOTER -->
+                <div class="modal-footer">
+
+                    <button type="button"
+                            class="btn btn-secondary"
+                            data-bs-dismiss="modal">
+                        Hủy
+                    </button>
+
+                    <button type="submit" class="btn btn-primary">
+                        <i class="fas fa-save"></i>
+                        Lưu thay đổi
+                    </button>
+
+                </div>
+
+            </form>
+
+        </div>
+
+    </div>
+
+</div>
+
+{% endfor %}
+
+{% endblock %}

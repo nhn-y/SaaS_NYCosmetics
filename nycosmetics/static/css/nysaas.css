@@ -1166,3 +1166,254 @@ body {
         width: 100%;
     }
 }
+
+/* ==============================
+   BỐ CỤC CHÍNH
+============================== */
+
+.app-container {
+    display: flex;
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+    box-sizing: border-box;
+}
+
+.sidebar {
+    flex: 0 0 275px;
+    width: 275px;
+    min-width: 0;
+    box-sizing: border-box;
+}
+
+.main-content {
+    flex: 1;
+    min-width: 0;
+    width: 0;
+    max-width: 100%;
+    box-sizing: border-box;
+    padding: 40px;
+}
+
+/* ==============================
+   FORM THÔNG TIN TÀI KHOẢN
+============================== */
+
+.account-form-wrapper {
+    display: flex;
+    justify-content: center;
+    width: 100%;
+    min-width: 0;
+    padding: 10px 0;
+    box-sizing: border-box;
+}
+
+.account-form-card {
+    width: 100% !important;
+    max-width: 600px;
+    min-width: 0;
+    flex: 1 1 600px;
+    box-sizing: border-box;
+    border-radius: 16px;
+    padding: 35px !important;
+}
+
+.account-form-card .form-control {
+    width: 100%;
+    max-width: 100%;
+    height: 45px;
+    box-sizing: border-box;
+}
+
+/* ==============================
+   TABLET VÀ ĐIỆN THOẠI
+============================== */
+
+@media screen and (max-width: 768px) {
+
+    .app-container {
+        display: flex;
+        flex-direction: column;
+        width: 100%;
+        max-width: 100%;
+        min-width: 0;
+        overflow-x: hidden;
+    }
+
+    /* Sidebar */
+    .sidebar {
+        display: flex !important;
+        flex-direction: row !important;
+        align-items: center;
+        justify-content: flex-start;
+
+        width: 100% !important;
+        max-width: 100% !important;
+        min-width: 0 !important;
+
+        height: auto !important;
+        min-height: unset !important;
+        flex: none !important;
+
+        overflow-x: auto !important;
+        overflow-y: hidden !important;
+
+        gap: 10px;
+        padding: 12px 15px !important;
+        box-sizing: border-box;
+    }
+
+    .sidebar .btn {
+        flex: 0 0 auto !important;
+        width: auto !important;
+        white-space: nowrap;
+        font-size: 13px;
+        padding: 10px 14px;
+    }
+
+    /* Nội dung */
+    .main-content {
+        width: 100% !important;
+        max-width: 100%;
+        min-width: 0;
+        padding: 25px 15px !important;
+        box-sizing: border-box;
+    }
+
+    /* Form tài khoản */
+    .account-form-wrapper {
+        width: 100%;
+        padding: 0;
+    }
+
+    .account-form-card {
+        width: 100% !important;
+        max-width: 100%;
+        padding: 25px !important;
+    }
+
+    .main-content h2 {
+        font-size: 24px;
+    }
+}
+
+/* ==============================
+   ĐIỆN THOẠI NHỎ
+============================== */
+
+@media screen and (max-width: 480px) {
+
+    .sidebar {
+        gap: 7px;
+        padding: 10px !important;
+    }
+
+    .sidebar .btn {
+        font-size: 12px;
+        padding: 9px 12px;
+    }
+
+    .main-content {
+        padding: 15px 10px !important;
+    }
+
+    .account-form-card {
+        padding: 20px !important;
+    }
+}
+
+/* ==============================
+   TAB TRẠNG THÁI CỬA HÀNG
+============================== */
+/* FIX GIAO DIỆN TAB TRẠNG THÁI CỬA HÀNG */
+
+/* Khung chứa tab */
+.store-tabs-wrapper {
+    width: 100%;
+    padding: 0 16px;
+    background: transparent !important;
+    border: none !important;
+    box-shadow: none !important;
+}
+
+/* Danh sách tab */
+.store-status-tabs {
+    display: flex !important;
+    flex-wrap: nowrap !important;
+    width: 100%;
+    margin: 0 !important;
+    padding: 0 !important;
+    background: transparent !important;
+    border: none !important;
+    box-shadow: none !important;
+    overflow: hidden;
+}
+
+/* Ghi đè CSS .nav-item đang tạo nền tím */
+.store-status-tabs > .nav-item {
+    display: block !important;
+    flex: 1 1 0 !important;
+    min-width: 0 !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    text-align: center;
+    background: transparent !important;
+    border: none !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+}
+
+/* Nội dung từng tab */
+.store-status-tabs .nav-link {
+    display: flex !important;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    min-height: 75px;
+    padding: 10px 4px !important;
+    color: #6c757d !important;
+    background: transparent !important;
+    border: none !important;
+    border-bottom: 3px solid transparent !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+    white-space: normal;
+}
+
+/* Tab được chọn */
+.store-status-tabs .nav-link.active {
+    color: var(--primary-color, #6c5ce7) !important;
+    font-weight: 600;
+    background: transparent !important;
+    border-bottom: 3px solid var(--primary-color, #6c5ce7) !important;
+}
+
+/* Hover */
+.store-status-tabs .nav-link:hover {
+    color: var(--primary-color, #6c5ce7) !important;
+    background: transparent !important;
+}
+
+/* Badge */
+.store-status-tabs .badge {
+    margin-top: 5px;
+}
+
+/* Màn hình nhỏ */
+@media (max-width: 768px) {
+    .store-status-tabs {
+        flex-wrap: nowrap !important;
+        overflow-x: hidden;
+    }
+
+    .store-status-tabs > .nav-item {
+        flex: 1 1 0 !important;
+        min-width: 0 !important;
+    }
+
+    .store-status-tabs .nav-link {
+        font-size: 12px;
+        padding: 10px 2px !important;
+    }
+}

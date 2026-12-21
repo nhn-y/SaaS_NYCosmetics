@@ -71,17 +71,11 @@ class TaiKhoanSaaS(UserMixin, db.Model):
 
     trang_thai = db.Column(
         db.Enum(
-            "ACTIVE", "LOCKED", "PENDING",
+            "ACTIVE", "LOCKED",
             name="tai_khoan_saas_status"
         ),
         nullable=False,
-        default="PENDING"
-    )
-
-    email_da_xac_thuc = db.Column(
-        db.Boolean,
-        nullable=False,
-        default=False
+        default="ACTIVE"
     )
 
     created_at = db.Column(db.DateTime, nullable=False, default=datetime.utcnow)
@@ -243,9 +237,9 @@ class GoiDichVu(db.Model):
     gia = db.Column(db.Numeric(14, 2), nullable=False)
     thoi_han_ngay = db.Column(db.Integer, nullable=False)
 
-    gioi_han_nhan_vien = db.Column(db.Integer)
-    gioi_han_san_pham = db.Column(db.Integer)
-    gioi_han_cua_hang = db.Column(db.Integer)
+    # NULL = Không giới hạn
+    gioi_han_nhan_vien = db.Column(db.Integer, nullable=True)
+    gioi_han_san_pham = db.Column(db.Integer, nullable=True)
 
     trang_thai = db.Column(
         db.Enum("ACTIVE", "INACTIVE", name="goi_dich_vu_status"),
@@ -270,8 +264,15 @@ class GoiDichVu(db.Model):
     __table_args__ = (
         CheckConstraint("gia >= 0", name="ck_goi_gia"),
         CheckConstraint("thoi_han_ngay > 0", name="ck_goi_thoi_han"),
+        CheckConstraint(
+            "gioi_han_nhan_vien IS NULL OR gioi_han_nhan_vien > 0",
+            name="ck_goi_gioi_han_nhan_vien"
+        ),
+        CheckConstraint(
+            "gioi_han_san_pham IS NULL OR gioi_han_san_pham > 0",
+            name="ck_goi_gioi_han_san_pham"
+        ),
     )
-
 
 # ============================================================
 # 6. ĐĂNG KÝ DỊCH VỤ

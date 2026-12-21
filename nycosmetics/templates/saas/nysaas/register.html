@@ -14,7 +14,6 @@
 
         <div class="card-header text-center border-0 mb-3">
             <h2>NYSaaS</h2>
-            <p class="text-muted">Đăng ký tài khoản Chủ cửa hàng</p>
         </div>
 
         {% if error %}
@@ -26,15 +25,15 @@
         <form method="POST" action="{{ url_for('public.register') }}">
             <div class="mb-3">
                 <input type="text" name="ho_ten" class="form-control custom-input-style" style="border-radius: 0.5rem;"
-                       placeholder="Họ và tên *" required>
+                       placeholder="Họ và tên" required>
             </div>
             <div class="mb-3">
                 <input type="text" name="username" class="form-control custom-input-style" style="border-radius: 0.5rem;"
-                       placeholder="Tên đăng nhập (Username) *" required>
+                       placeholder="Tên đăng nhập" required>
             </div>
             <div class="mb-3">
                 <input type="email" name="email" class="form-control custom-input-style" style="border-radius: 0.5rem;"
-                       placeholder="Email *" required>
+                       placeholder="Email" required>
             </div>
             <div class="mb-3">
                 <input type="tel" name="so_dien_thoai" class="form-control custom-input-style" style="border-radius: 0.5rem;"
@@ -42,11 +41,11 @@
             </div>
             <div class="mb-3">
                 <input type="password" name="password" class="form-control custom-input-style" style="border-radius: 0.5rem;"
-                       placeholder="Mật khẩu *" minlength="6" required>
+                       placeholder="Mật khẩu" minlength="6" required>
             </div>
             <div class="mb-3">
                 <input type="password" name="confirm" class="form-control custom-input-style" style="border-radius: 0.5rem;"
-                       placeholder="Xác nhận mật khẩu *" minlength="6" required>
+                       placeholder="Xác nhận mật khẩu" minlength="6" required>
             </div>
             <div class="d-grid mb-3">
                 <button type="submit" class="btn btn-custom">

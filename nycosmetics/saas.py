@@ -5,6 +5,9 @@ NYSaaS - Route cho Khu vực 2 (SaaS Dashboard) và Khu vực 4 (Platform Admin)
 import re
 import os
 import uuid
+import secrets
+from types import SimpleNamespace
+
 import unicodedata
 
 from datetime import datetime, timedelta
@@ -12,11 +15,12 @@ from functools import wraps
 from decimal import Decimal, InvalidOperation
 from urllib.parse import quote
 
-from flask import Blueprint, render_template, request, redirect, url_for, flash, session, abort, current_app
+from flask import Blueprint, render_template, request, redirect, url_for, flash, session, abort, current_app, jsonify
+from flask_mail import Message
 from markupsafe import Markup
 from sqlalchemy import or_, text, func
 from sqlalchemy.exc import IntegrityError
-from werkzeug.security import check_password_hash
+from werkzeug.security import check_password_hash, generate_password_hash
 from werkzeug.utils import secure_filename
 
 from nycosmetics import db, dao
@@ -49,6 +53,8 @@ platform_admin_bp = Blueprint(
     url_prefix="/platform-admin",
     template_folder="../templates"
 )
+
+otp_storage = {}
 
 def platform_required(view):
     @wraps(view)
@@ -193,37 +199,359 @@ def login():
         account_type=account_type
     )
 
+@public_bp.route("/api/nysaas/send-otp", methods=["POST"])
+def send_saas_otp():
+    data = request.get_json(silent=True) or {}
+
+    username = (data.get("username") or "").strip()
+    email = (data.get("email") or "").strip().lower()
+    account_type = (data.get("account_type") or "SAAS").strip()
+
+    # 1. Kiểm tra dữ liệu
+    if not username or not email:
+        return jsonify({
+            "success": False,
+            "message": "Vui lòng nhập Username và Email!"
+        })
+
+    # 2. Xác định loại tài khoản
+    if account_type == "SAAS":
+        user = TaiKhoanSaaS.query.filter_by(
+            username=username,
+            email=email
+        ).first()
+
+        ten_nguoi_dung = user.ho_ten if user else None
+
+    elif account_type == "PLATFORM_ADMIN":
+        user = AdminNYSaaS.query.filter_by(
+            username=username,
+            email=email
+        ).first()
+
+        ten_nguoi_dung = user.ho_ten if user else None
+
+    else:
+        return jsonify({
+            "success": False,
+            "message": "Loại tài khoản không hợp lệ!"
+        })
+
+    # 3. Kiểm tra username và email có khớp không
+    if not user:
+        return jsonify({
+            "success": False,
+            "message": "Username hoặc Email không chính xác!"
+        })
+
+    # 4. Kiểm tra trạng thái tài khoản
+    if user.trang_thai != "ACTIVE":
+        return jsonify({
+            "success": False,
+            "message": "Tài khoản hiện không hoạt động!"
+        })
+
+    try:
+        # 5. Tạo OTP 6 chữ số
+        otp_code = str(secrets.randbelow(900000) + 100000)
+
+        # 6. Lưu OTP và thời gian hết hạn
+        otp_key = (account_type, username, email)
+
+        otp_storage[otp_key] = {
+            "code": otp_code,
+            "expires_at": datetime.utcnow() + timedelta(minutes=5)
+        }
+
+        # 7. Lấy Mail đã cấu hình trong Flask
+        mail = current_app.extensions.get("mail")
+
+        if not mail:
+            return jsonify({
+                "success": False,
+                "message": "Hệ thống gửi email chưa được cấu hình!"
+            })
+
+        # 8. Soạn email
+        msg = Message(
+            subject="[NYSaaS] Mã OTP đặt lại mật khẩu",
+            recipients=[email],
+            body=(
+                f"Chào {ten_nguoi_dung},\n\n"
+                f"Mã OTP đặt lại mật khẩu NYSaaS của bạn là: "
+                f"{otp_code}\n\n"
+                f"Mã OTP có hiệu lực trong 5 phút.\n"
+                f"Vui lòng không chia sẻ mã này với bất kỳ ai.\n\n"
+                f"Nếu bạn không yêu cầu đặt lại mật khẩu, "
+                f"hãy bỏ qua email này."
+            )
+        )
+
+        mail.send(msg)
+
+        return jsonify({
+            "success": True,
+            "message": "OTP đã được gửi! Vui lòng kiểm tra email."
+        })
+
+    except Exception as e:
+        print("Lỗi gửi OTP NYSaaS:", e)
+
+        # Xóa OTP nếu gửi email thất bại
+        otp_storage.pop(
+            (account_type, username, email),
+            None
+        )
+
+        return jsonify({
+            "success": False,
+            "message": "Không thể gửi email OTP. Vui lòng thử lại sau!"
+        })
+
+@public_bp.route("/api/nysaas/verify-reset", methods=["POST"])
+def verify_saas_reset():
+    data = request.get_json(silent=True) or {}
+
+    username = (data.get("username") or "").strip()
+    email = (data.get("email") or "").strip().lower()
+    account_type = (data.get("account_type") or "SAAS").strip()
+
+    otp_input = (data.get("otp") or "").strip()
+    new_password = data.get("new_password") or ""
+    confirm_password = data.get("confirm_password") or ""
+
+    # 1. Kiểm tra dữ liệu
+    if not username or not email or not otp_input:
+        return jsonify({
+            "success": False,
+            "message": "Vui lòng nhập đầy đủ thông tin!"
+        })
+
+    # 2. Kiểm tra mật khẩu
+    password_pattern = (
+        r"^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)"
+        r"(?=.*[@$!%*?&])[A-Za-z\d@$!%*?&]{8,}$"
+    )
+
+    if not re.match(password_pattern, new_password):
+        return jsonify({
+            "success": False,
+            "message": (
+                "Mật khẩu phải có ít nhất 8 ký tự, gồm chữ hoa, "
+                "chữ thường, số và ký tự đặc biệt."
+            )
+        })
+
+    if new_password != confirm_password:
+        return jsonify({
+            "success": False,
+            "message": "Mật khẩu nhập lại không khớp!"
+        })
+
+    # 3. Kiểm tra loại tài khoản
+    if account_type == "SAAS":
+        model = TaiKhoanSaaS
+
+    elif account_type == "PLATFORM_ADMIN":
+        model = AdminNYSaaS
+
+    else:
+        return jsonify({
+            "success": False,
+            "message": "Loại tài khoản không hợp lệ!"
+        })
+
+    # 4. Kiểm tra tài khoản tồn tại
+    user = model.query.filter_by(
+        username=username,
+        email=email
+    ).first()
+
+    if not user:
+        return jsonify({
+            "success": False,
+            "message": "Thông tin tài khoản không chính xác!"
+        })
+
+    # 5. Kiểm tra OTP
+    otp_key = (account_type, username, email)
+    otp_data = otp_storage.get(otp_key)
+
+    if not otp_data:
+        return jsonify({
+            "success": False,
+            "message": "Mã OTP không tồn tại hoặc đã hết hạn!"
+        })
+
+    if datetime.utcnow() > otp_data["expires_at"]:
+        otp_storage.pop(otp_key, None)
+
+        return jsonify({
+            "success": False,
+            "message": "Mã OTP đã hết hạn! Vui lòng gửi lại mã mới."
+        })
+
+    if otp_data["code"] != otp_input:
+        return jsonify({
+            "success": False,
+            "message": "Mã OTP không chính xác!"
+        })
+
+    # 6. Cập nhật mật khẩu
+    try:
+        user.password = generate_password_hash(new_password)
+
+        db.session.commit()
+
+        # 7. Xóa OTP sau khi sử dụng thành công
+        otp_storage.pop(otp_key, None)
+
+        return jsonify({
+            "success": True,
+            "message": "Đổi mật khẩu thành công! Hãy đăng nhập lại."
+        })
+
+    except Exception as e:
+        db.session.rollback()
+        print("Lỗi đổi mật khẩu NYSaaS:", e)
+
+        return jsonify({
+            "success": False,
+            "message": "Lỗi hệ thống khi cập nhật mật khẩu!"
+        })
+
 @public_bp.route("/register", methods=["GET", "POST"])
 def register():
     error = None
+
     if request.method == "POST":
+
+        # 1. Lấy dữ liệu từ form
         ho_ten = (request.form.get("ho_ten") or "").strip()
         username = (request.form.get("username") or "").strip()
         email = (request.form.get("email") or "").strip().lower()
         so_dien_thoai = (request.form.get("so_dien_thoai") or "").strip()
+
         password = request.form.get("password") or ""
         confirm = request.form.get("confirm") or ""
 
-        if not ho_ten or not username or not email or not password:
-            error = "Vui lòng nhập đầy đủ thông tin bắt buộc!"
+        # 2. Quy tắc mật khẩu
+        password_pattern = (
+            r"^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)"
+            r"(?=.*[@$!%*?&])[A-Za-z\d@$!%*?&]{8,}$"
+        )
+
+        # 3. Kiểm tra dữ liệu bắt buộc
+        if not ho_ten:
+            error = "Họ tên không được để trống!"
+
+        elif not username:
+            error = "Tên tài khoản không được để trống!"
+
+        elif not email:
+            error = "Email không được để trống!"
+
+        elif not password:
+            error = "Mật khẩu không được để trống!"
+
+        elif not confirm:
+            error = "Vui lòng nhập lại mật khẩu!"
+
+        # 4. Kiểm tra username
+        elif " " in username:
+            error = "Tên tài khoản không được chứa khoảng trắng!"
+
+        elif not re.match(r"^[A-Za-z0-9]+$", username):
+            error = "Tên tài khoản không được chứa ký tự đặc biệt!"
+
+        # 5. Kiểm tra email
+        elif not re.match(r"^[^@\s]+@[^@\s]+\.[^@\s]+$", email):
+            error = "Định dạng email không hợp lệ!"
+
+        # 6. Kiểm tra số điện thoại
+        elif so_dien_thoai and not re.match(r"^0\d{9,10}$", so_dien_thoai):
+            error = "Số điện thoại không hợp lệ!"
+
+        # 7. Kiểm tra độ mạnh mật khẩu
+        elif not re.match(password_pattern, password):
+            error = (
+                "Mật khẩu phải có ít nhất 8 ký tự, "
+                "gồm chữ hoa, chữ thường, số và ký tự đặc biệt."
+            )
+
+        # 8. Kiểm tra mật khẩu nhập lại
         elif password != confirm:
             error = "Mật khẩu xác nhận không khớp!"
-        else:
-            acc = dao.create_saas_account(
-                username=username,
-                password=password,
-                ho_ten=ho_ten,
-                email=email,
-                so_dien_thoai=so_dien_thoai,
-                trang_thai="ACTIVE"
-            )
-            if not acc:
-                error = "Tên đăng nhập hoặc Email đã tồn tại trong hệ thống!"
-            else:
-                flash("Đăng ký tài khoản NYSaaS thành công! Vui lòng đăng nhập.", "success")
-                return redirect(url_for("public.login", account_type="SAAS"))
 
-    return render_template("saas/nysaas/register.html", error=error)
+        else:
+            # 9. Kiểm tra username đã tồn tại
+            username_exists = TaiKhoanSaaS.query.filter_by(
+                username=username
+            ).first()
+
+            if username_exists:
+                error = "Tên đăng nhập này đã tồn tại! Vui lòng chọn tên khác."
+
+            else:
+                # 10. Kiểm tra email đã tồn tại
+                email_exists = TaiKhoanSaaS.query.filter_by(
+                    email=email
+                ).first()
+
+                if email_exists:
+                    error = "Email này đã được sử dụng!"
+
+                else:
+                    # 11. Kiểm tra số điện thoại đã tồn tại
+                    if so_dien_thoai:
+                        phone_exists = TaiKhoanSaaS.query.filter_by(
+                            so_dien_thoai=so_dien_thoai
+                        ).first()
+
+                        if phone_exists:
+                            error = "Số điện thoại này đã được sử dụng!"
+
+                    # 12. Tạo tài khoản NYSaaS
+                    if not error:
+                        try:
+                            acc = TaiKhoanSaaS(
+                                username=username,
+                                password=generate_password_hash(password),
+                                ho_ten=ho_ten,
+                                email=email,
+                                so_dien_thoai=so_dien_thoai or None,
+                                trang_thai="ACTIVE",
+                            )
+
+                            db.session.add(acc)
+                            db.session.commit()
+
+                            flash(
+                                "Đăng ký tài khoản NYSaaS thành công! "
+                                "Vui lòng đăng nhập.",
+                                "success"
+                            )
+
+                            return redirect(
+                                url_for(
+                                    "public.login",
+                                    account_type="SAAS"
+                                )
+                            )
+
+                        except Exception as e:
+                            db.session.rollback()
+                            print("Lỗi đăng ký NYSaaS:", e)
+
+                            error = (
+                                "Hệ thống đang có lỗi! "
+                                "Vui lòng quay lại sau!"
+                            )
+
+    return render_template(
+        "saas/nysaas/register.html",
+        error=error
+    )
 
 @public_bp.route("/logout")
 def logout():
@@ -1717,45 +2045,214 @@ def lich_su_dang_ky():
     )
 
 
-# =========================================================
-# PHẦN 1: KHÁCH HÀNG NYSAAS (nysaas_bp)
-# =========================================================
+import re
+from werkzeug.security import generate_password_hash
+
 @nysaas_bp.route('/account', methods=['GET', 'POST'])
+@saas_required
 def account():
     saas_account_id = session.get('saas_account_id')
+
     if not saas_account_id:
-        return redirect(url_for('public.login', account_type='SAAS'))
+        return redirect(
+            url_for('public.login', account_type='SAAS')
+        )
 
     tai_khoan = TaiKhoanSaaS.query.get_or_404(saas_account_id)
 
     if request.method == 'POST':
-        ho_ten = request.form.get('ho_ten', '').strip()
-        so_dien_thoai = request.form.get('so_dien_thoai', '').strip()
-        email = request.form.get('email', '').strip()
 
-        if not ho_ten or not so_dien_thoai or not email:
-            flash('Vui lòng nhập đầy đủ họ tên, số điện thoại và email.', 'danger')
+        # 1. Lấy dữ liệu
+        username = request.form.get('username', '').strip()
+        ho_ten = request.form.get('ho_ten', '').strip()
+        so_dien_thoai = request.form.get(
+            'so_dien_thoai', ''
+        ).strip()
+        email = request.form.get('email', '').strip().lower()
+
+        mat_khau_moi = request.form.get(
+            'mat_khau_moi', ''
+        )
+        xac_nhan_mat_khau = request.form.get(
+            'xac_nhan_mat_khau', ''
+        )
+
+        # 2. Kiểm tra các trường bắt buộc
+        if not username or not ho_ten or not email:
+            flash(
+                'Vui lòng nhập đầy đủ Tên đăng nhập, Họ tên và Email!',
+                'danger'
+            )
             return redirect(url_for('nysaas.account'))
 
-        existing = TaiKhoanSaaS.query.filter(
+        # 3. Kiểm tra Username
+        username_pattern = r'^[A-Za-z0-9]+$'
+
+        if not re.match(username_pattern, username):
+            flash(
+                'Tên đăng nhập chỉ được chứa chữ cái và chữ số, '
+                'không chứa khoảng trắng hoặc ký tự đặc biệt!',
+                'danger'
+            )
+            return redirect(url_for('nysaas.account'))
+
+        if len(username) > 100:
+            flash(
+                'Tên đăng nhập không được vượt quá 100 ký tự!',
+                'danger'
+            )
+            return redirect(url_for('nysaas.account'))
+
+        # 4. Kiểm tra Username trùng
+        existing_username = TaiKhoanSaaS.query.filter(
+            TaiKhoanSaaS.username == username,
+            TaiKhoanSaaS.id != tai_khoan.id
+        ).first()
+
+        if existing_username:
+            flash(
+                'Tên đăng nhập này đã được sử dụng!',
+                'danger'
+            )
+            return redirect(url_for('nysaas.account'))
+
+        # 5. Kiểm tra họ tên
+        if len(ho_ten) > 150:
+            flash(
+                'Họ tên không được vượt quá 150 ký tự!',
+                'danger'
+            )
+            return redirect(url_for('nysaas.account'))
+
+        # 6. Kiểm tra Email
+        email_pattern = (
+            r'^[a-zA-Z0-9._%+-]+'
+            r'@[a-zA-Z0-9.-]+'
+            r'\.[a-zA-Z]{2,}$'
+        )
+        if not re.match(email_pattern, email):
+            flash(
+                'Email không đúng định dạng!',
+                'danger'
+            )
+            return redirect(url_for('nysaas.account'))
+
+        if len(email) > 150:
+            flash(
+                'Email không được vượt quá 150 ký tự!',
+                'danger'
+            )
+            return redirect(url_for('nysaas.account'))
+
+        existing_email = TaiKhoanSaaS.query.filter(
             TaiKhoanSaaS.email == email,
             TaiKhoanSaaS.id != tai_khoan.id
         ).first()
-        if existing:
-            flash('Email này đã được sử dụng bởi tài khoản khác.', 'danger')
+
+        if existing_email:
+            flash(
+                'Email này đã được sử dụng bởi tài khoản khác!',
+                'danger'
+            )
             return redirect(url_for('nysaas.account'))
 
-        tai_khoan.ho_ten = ho_ten
-        tai_khoan.so_dien_thoai = so_dien_thoai
-        tai_khoan.email = email
-        db.session.commit()
+        # 7. Kiểm tra số điện thoại (không bắt buộc)
+        if so_dien_thoai:
+            phone_pattern = r'^0\d{9}$'
 
-        session['saas_account_name'] = ho_ten
-        flash('Cập nhật thông tin tài khoản thành công!', 'success')
+            if not re.match(phone_pattern, so_dien_thoai):
+                flash(
+                    'Số điện thoại phải bắt đầu bằng 0 '
+                    'và có 10 chữ số!',
+                    'danger'
+                )
+                return redirect(url_for('nysaas.account'))
+
+            existing_phone = TaiKhoanSaaS.query.filter(
+                TaiKhoanSaaS.so_dien_thoai == so_dien_thoai,
+                TaiKhoanSaaS.id != tai_khoan.id
+            ).first()
+
+            if existing_phone:
+                flash(
+                    'Số điện thoại này đã được sử dụng!',
+                    'danger'
+                )
+                return redirect(url_for('nysaas.account'))
+
+        # 8. Kiểm tra mật khẩu mới
+        # Nếu cả hai ô trống thì giữ nguyên mật khẩu cũ
+        if mat_khau_moi or xac_nhan_mat_khau:
+
+            if not mat_khau_moi or not xac_nhan_mat_khau:
+                flash(
+                    'Vui lòng nhập đầy đủ mật khẩu mới '
+                    'và xác nhận mật khẩu!',
+                    'danger'
+                )
+                return redirect(url_for('nysaas.account'))
+
+            password_pattern = (
+                r'^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)'
+                r'(?=.*[@$!%*?&])'
+                r'[A-Za-z\d@$!%*?&]{8,}$'
+            )
+
+            if not re.match(password_pattern, mat_khau_moi):
+                flash(
+                    'Mật khẩu phải có ít nhất 8 ký tự, '
+                    'gồm chữ hoa, chữ thường, số '
+                    'và ký tự đặc biệt (@$!%*?&)!',
+                    'danger'
+                )
+                return redirect(url_for('nysaas.account'))
+
+            if mat_khau_moi != xac_nhan_mat_khau:
+                flash(
+                    'Mật khẩu mới và xác nhận mật khẩu không khớp!',
+                    'danger'
+                )
+                return redirect(url_for('nysaas.account'))
+
+        # 9. Cập nhật tài khoản
+        try:
+            tai_khoan.username = username
+            tai_khoan.ho_ten = ho_ten
+            tai_khoan.so_dien_thoai = so_dien_thoai or None
+            tai_khoan.email = email
+
+            # Chỉ đổi mật khẩu khi người dùng nhập mật khẩu mới
+            if mat_khau_moi:
+                tai_khoan.password = generate_password_hash(
+                    mat_khau_moi
+                )
+
+            db.session.commit()
+
+            # Cập nhật thông tin trong session
+            session['saas_account_name'] = ho_ten
+
+            flash(
+                'Cập nhật thông tin tài khoản thành công!',
+                'success'
+            )
+
+        except Exception as e:
+            db.session.rollback()
+            print('Lỗi cập nhật tài khoản NYSaaS:', e)
+
+            flash(
+                'Có lỗi xảy ra khi cập nhật tài khoản. '
+                'Vui lòng thử lại!',
+                'danger'
+            )
+
         return redirect(url_for('nysaas.account'))
 
-    return render_template('saas/nysaas/account.html', tai_khoan=tai_khoan)
-
+    return render_template(
+        'saas/nysaas/account.html',
+        tai_khoan=tai_khoan
+    )
 
 #=============================================
 # ADMIN NYSAAS
@@ -1803,6 +2300,7 @@ def dashboard():
 
 
 @platform_admin_bp.route("/admin-payment-management")
+@platform_required
 def quan_ly_thanh_toan():
     if not session.get("platform_admin_id"):
         return redirect(
@@ -1898,9 +2396,10 @@ def quan_ly_thanh_toan():
     )
 
 @platform_admin_bp.route(
-    "/admin-payment-management/<int:thanh_toan_id>/cap-nhat",
+    "/admin-payment-management/<int:thanh_toan_id>/update",
     methods=["POST"]
 )
+@platform_required
 def cap_nhat_trang_thai_thanh_toan(thanh_toan_id):
     if not session.get("platform_admin_id"):
         return redirect(
@@ -2003,173 +2502,79 @@ def cap_nhat_trang_thai_thanh_toan(thanh_toan_id):
         url_for("platform_admin.quan_ly_thanh_toan")
     )
 
-@platform_admin_bp.route("/accounts")
+@platform_admin_bp.route('/admin-plan-management', methods=['GET'])
 @platform_required
-def accounts():
-    keyword = (request.args.get("q") or "").strip()
-    status = request.args.get("status") or ""
-    query = TaiKhoanSaaS.query
-    if keyword:
-        like = f"%{keyword}%"
-        query = query.filter(or_(TaiKhoanSaaS.username.ilike(like),
-            TaiKhoanSaaS.ho_ten.ilike(like), TaiKhoanSaaS.email.ilike(like)))
-    if status:
-        query = query.filter(TaiKhoanSaaS.trang_thai == status)
-    rows = query.order_by(TaiKhoanSaaS.created_at.desc()).all()
-    return render_template("saas/platform_admin/accounts.html", rows=rows, q=keyword, status=status)
-
-
-@platform_admin_bp.route("/accounts/<int:account_id>", methods=["GET", "POST"])
-@platform_required
-def account_detail(account_id):
-    account = db.session.get(TaiKhoanSaaS, account_id) or abort(404)
-    if request.method == "POST":
-        new_status = request.form.get("trang_thai")
-        if new_status not in {"ACTIVE", "LOCKED", "PENDING"}:
-            abort(400)
-        old = account.trang_thai
-        account.trang_thai = new_status
-        db.session.commit()
-        _audit("UPDATE_STATUS", "TaiKhoanSaaS", account.id, f"{old} -> {new_status}")
-        flash("Đã cập nhật trạng thái tài khoản SaaS.", "success")
-        return redirect(url_for("platform_admin.account_detail", account_id=account.id))
-    stores = CuaHang.query.filter_by(tai_khoan_saas_id=account.id).order_by(CuaHang.created_at.desc()).all()
-    return render_template("saas/platform_admin/account_detail.html", account=account, stores=stores)
-
-
-@platform_admin_bp.route("/stores")
-@platform_required
-def stores():
-    keyword = (request.args.get("q") or "").strip()
-    status = request.args.get("status") or ""
-    query = CuaHang.query.join(TaiKhoanSaaS, CuaHang.tai_khoan_saas_id == TaiKhoanSaaS.id)
-    if keyword:
-        like = f"%{keyword}%"
-        query = query.filter(or_(CuaHang.ten_cua_hang.ilike(like),
-            CuaHang.slug.ilike(like), TaiKhoanSaaS.ho_ten.ilike(like),
-            TaiKhoanSaaS.email.ilike(like)))
-    if status:
-        query = query.filter(CuaHang.trang_thai == status)
-    rows = query.order_by(CuaHang.created_at.desc()).all()
-    now = datetime.utcnow()
-    return render_template("saas/platform_admin/stores.html", rows=rows, q=keyword, status=status, now=now)
-
-
-@platform_admin_bp.route("/stores/<int:store_id>/status", methods=["POST"])
-@platform_required
-def store_status(store_id):
-    store = db.session.get(CuaHang, store_id) or abort(404)
-    new_status = request.form.get("trang_thai")
-    if new_status not in {"PENDING", "ACTIVE", "READ_ONLY", "SUSPENDED", "CLOSED"}:
-        abort(400)
-    old = store.trang_thai
-    store.trang_thai = new_status
-    db.session.commit()
-    _audit("UPDATE_STATUS", "CuaHang", store.id, f"{old} -> {new_status}")
-    flash(f"Đã chuyển cửa hàng sang trạng thái {new_status}.", "success")
-    return redirect(url_for("platform_admin.stores"))
-
-
-@platform_admin_bp.route("/plans", methods=["GET", "POST"])
-@platform_required
-def plans():
-    if request.method == "POST":
-        try:
-            name = (request.form.get("ten_goi") or "").strip()
-            price = Decimal(request.form.get("gia") or "0")
-            days = int(request.form.get("thoi_han_ngay") or "0")
-            if not name or price < 0 or days <= 0:
-                raise ValueError("Vui lòng nhập tên gói, giá không âm và thời hạn lớn hơn 0.")
-            plan = GoiDichVu(ten_goi=name, mo_ta=request.form.get("mo_ta"),
-                gia=price, thoi_han_ngay=days,
-                gioi_han_nhan_vien=_parse_int(request.form.get("gioi_han_nhan_vien")),
-                gioi_han_san_pham=_parse_int(request.form.get("gioi_han_san_pham")),
-                gioi_han_cua_hang=_parse_int(request.form.get("gioi_han_cua_hang")),
-                trang_thai=request.form.get("trang_thai", "ACTIVE"))
-            db.session.add(plan)
-            db.session.commit()
-            _audit("CREATE", "GoiDichVu", plan.id, f"Tạo gói {name}")
-            flash("Đã tạo gói dịch vụ.", "success")
-        except (ValueError, InvalidOperation) as exc:
-            db.session.rollback()
-            flash(str(exc), "danger")
-        except Exception:
-            db.session.rollback()
-            flash("Không thể tạo gói. Kiểm tra tên gói có bị trùng không.", "danger")
-        return redirect(url_for("platform_admin.plans"))
-    rows = GoiDichVu.query.order_by(GoiDichVu.gia.asc()).all()
-    return render_template("saas/platform_admin/plans.html", rows=rows)
-
-
-@platform_admin_bp.route("/plans/<int:plan_id>/update", methods=["POST"])
-@platform_required
-def update_plan(plan_id):
-    plan = db.session.get(GoiDichVu, plan_id) or abort(404)
-    try:
-        plan.ten_goi = (request.form.get("ten_goi") or "").strip()
-        plan.mo_ta = request.form.get("mo_ta")
-        plan.gia = Decimal(request.form.get("gia") or "0")
-        plan.thoi_han_ngay = int(request.form.get("thoi_han_ngay") or "0")
-        plan.gioi_han_nhan_vien = _parse_int(request.form.get("gioi_han_nhan_vien"))
-        plan.gioi_han_san_pham = _parse_int(request.form.get("gioi_han_san_pham"))
-        plan.gioi_han_cua_hang = _parse_int(request.form.get("gioi_han_cua_hang"))
-        plan.trang_thai = request.form.get("trang_thai", "ACTIVE")
-        if not plan.ten_goi or plan.gia < 0 or plan.thoi_han_ngay <= 0:
-            raise ValueError("Dữ liệu gói dịch vụ không hợp lệ.")
-        db.session.commit()
-        _audit("UPDATE", "GoiDichVu", plan.id, "Cập nhật thông tin gói")
-        flash("Đã cập nhật gói dịch vụ.", "success")
-    except Exception as exc:
-        db.session.rollback()
-        flash(str(exc) or "Không thể cập nhật gói.", "danger")
-    return redirect(url_for("platform_admin.plans"))
-
-
-@platform_admin_bp.route("/subscriptions")
-@platform_required
-def subscriptions():
-    status = request.args.get("status") or ""
-    query = DangKyDichVu.query
-    if status:
-        query = query.filter(DangKyDichVu.trang_thai == status)
-    rows = query.order_by(DangKyDichVu.created_at.desc()).all()
-    now = datetime.utcnow()
-    return render_template("saas/platform_admin/subscriptions.html", rows=rows, status=status, now=now)
-
-@platform_admin_bp.route("/activity")
-@platform_required
-def activity():
-    # Nhật ký lưu trong MySQL; yêu cầu chạy create_platform_audit.sql trước.
-    try:
-        rows = db.session.execute(text("""
-            SELECT id, admin_id, hanh_dong, doi_tuong, doi_tuong_id,
-                   chi_tiet, ip_address, created_at
-            FROM nhat_ky_he_thong ORDER BY created_at DESC LIMIT 300
-        """)).mappings().all()
-        warning = None
-    except Exception:
-        db.session.rollback()
-        rows, warning = [], "Chưa có bảng nhật ký. Hãy chạy create_platform_audit.sql trong MySQL."
-    return render_template("saas/platform_admin/activity.html", rows=rows, warning=warning)
-
-# =========================================================
-# PHẦN 2: ADMIN (platform_admin_bp)
-# =========================================================
-
-# 2.1. Quản lý gói dịch vụ (xem / thêm / sửa)
-@platform_admin_bp.route('/goi-dich-vu', methods=['GET'])
 def quan_ly_goi_dich_vu():
     if not session.get('platform_admin_id'):
-        return redirect(url_for('public.login', account_type='PLATFORM_ADMIN'))
+        return redirect(url_for(
+            'public.login',
+            account_type='PLATFORM_ADMIN'
+        ))
 
-    goi_dich_vus = GoiDichVu.query.order_by(GoiDichVu.id.asc()).all()
-    return render_template(
-        'saas/platform_admin/admin_plan_management.html',
-        goi_dich_vus=goi_dich_vus
+    q = request.args.get('q', '').strip()
+    thoi_han = request.args.get('thoi_han', '').strip()
+    don_vi = request.args.get('don_vi', 'ngay').strip()
+    page = request.args.get('page', 1, type=int)
+
+    # Truy vấn gốc
+    query = GoiDichVu.query
+
+    # Tìm kiếm theo tên gói
+    if q:
+        query = query.filter(
+            GoiDichVu.ten_goi.ilike(f'%{q}%')
+        )
+
+    # Lọc theo thời hạn
+    if thoi_han:
+        try:
+            so_luong = int(thoi_han)
+
+            if so_luong > 0:
+                if don_vi == 'thang':
+                    so_ngay = so_luong * 30
+                else:
+                    so_ngay = so_luong
+
+                query = query.filter(
+                    GoiDichVu.thoi_han_ngay == so_ngay
+                )
+            else:
+                thoi_han = ''
+
+        except ValueError:
+            thoi_han = ''
+
+    # Sắp xếp và phân trang
+    pagination = query.order_by(
+        GoiDichVu.id.asc()
+    ).paginate(
+        page=page,
+        per_page=10,
+        error_out=False
     )
 
+    # ĐẾM SỐ GIAO DỊCH ĐANG CHỜ XỬ LÝ
+    pending_payments = (
+        ThanhToan.query
+        .filter(
+            ThanhToan.trang_thai == "PENDING"
+        )
+        .count()
+    )
 
-@platform_admin_bp.route('/goi-dich-vu/them', methods=['POST'])
+    return render_template(
+        'saas/platform_admin/admin_plan_management.html',
+        goi_dich_vus=pagination.items,
+        pagination=pagination,
+        q=q,
+        thoi_han=thoi_han,
+        don_vi=don_vi,
+        pending_payments=pending_payments
+    )
+
+@platform_admin_bp.route('/admin-plan-management/add', methods=['POST'])
+@platform_required
 def them_goi_dich_vu():
     if not session.get('platform_admin_id'):
         return redirect(url_for('public.login', account_type='PLATFORM_ADMIN'))
@@ -2179,7 +2584,6 @@ def them_goi_dich_vu():
     thoi_han_ngay = request.form.get('thoi_han_ngay', 30, type=int)
     gioi_han_nhan_vien = request.form.get('gioi_han_nhan_vien', type=int)
     gioi_han_san_pham = request.form.get('gioi_han_san_pham', type=int)
-    gioi_han_cua_hang = request.form.get('gioi_han_cua_hang', type=int)
     mo_ta = request.form.get('mo_ta', '').strip()
 
     if not ten_goi:
@@ -2192,7 +2596,6 @@ def them_goi_dich_vu():
         thoi_han_ngay=thoi_han_ngay,
         gioi_han_nhan_vien=gioi_han_nhan_vien or None,
         gioi_han_san_pham=gioi_han_san_pham or None,
-        gioi_han_cua_hang=gioi_han_cua_hang or None,
         mo_ta=mo_ta
     )
     db.session.add(goi)
@@ -2200,8 +2603,8 @@ def them_goi_dich_vu():
     flash(f'Đã thêm gói dịch vụ "{ten_goi}" thành công!', 'success')
     return redirect(url_for('platform_admin.quan_ly_goi_dich_vu'))
 
-
-@platform_admin_bp.route('/goi-dich-vu/<int:goi_id>/sua', methods=['POST'])
+@platform_admin_bp.route('/admin-plan-management/<int:goi_id>/edit', methods=['POST'])
+@platform_required
 def sua_goi_dich_vu(goi_id):
     if not session.get('platform_admin_id'):
         return redirect(url_for('public.login', account_type='PLATFORM_ADMIN'))
@@ -2212,26 +2615,589 @@ def sua_goi_dich_vu(goi_id):
     goi.thoi_han_ngay = request.form.get('thoi_han_ngay', goi.thoi_han_ngay, type=int)
     goi.gioi_han_nhan_vien = request.form.get('gioi_han_nhan_vien', type=int) or None
     goi.gioi_han_san_pham = request.form.get('gioi_han_san_pham', type=int) or None
-    goi.gioi_han_cua_hang = request.form.get('gioi_han_cua_hang', type=int) or None
     goi.mo_ta = request.form.get('mo_ta', '').strip()
 
     db.session.commit()
     flash(f'Đã cập nhật gói dịch vụ "{goi.ten_goi}" thành công!', 'success')
     return redirect(url_for('platform_admin.quan_ly_goi_dich_vu'))
 
-
-# 2.2. Quản lý cửa hàng (chỉ xem, không có nút thao tác)
-@platform_admin_bp.route('/cua-hang', methods=['GET'])
+@platform_admin_bp.route('/admin-store-management', methods=['GET'])
+@platform_required
 def quan_ly_cua_hang():
     if not session.get('platform_admin_id'):
-        return redirect(url_for('public.login', account_type='PLATFORM_ADMIN'))
+        return redirect(
+            url_for('public.login', account_type='PLATFORM_ADMIN')
+        )
 
-    stores = CuaHang.query.order_by(CuaHang.id.desc()).all()
+    # Lấy tham số tìm kiếm và lọc
+    q = request.args.get('q', '').strip()
+    tab = request.args.get('tab', 'all').strip().upper()
+
+    page = request.args.get('page', 1, type=int)
+    page = max(page, 1)
+
+    # Query cửa hàng
+    query = CuaHang.query
+
+    # Tìm kiếm theo tên cửa hàng hoặc slug
+    if q:
+        keyword = f"%{q}%"
+        query = query.filter(
+            or_(
+                CuaHang.ten_cua_hang.ilike(keyword),
+                CuaHang.slug.ilike(keyword)
+            )
+        )
+
+    # Lọc theo trạng thái cửa hàng
+    if tab == 'ACTIVE':
+        query = query.filter(CuaHang.trang_thai == 'ACTIVE')
+
+    elif tab == 'READ_ONLY':
+        query = query.filter(CuaHang.trang_thai == 'READ_ONLY')
+
+    elif tab == 'CLOSED':
+        query = query.filter(CuaHang.trang_thai == 'CLOSED')
+
+    else:
+        tab = 'ALL'
+
+    # Sắp xếp và phân trang
+    pagination = query.order_by(
+        CuaHang.id.desc()
+    ).paginate(
+        page=page,
+        per_page=10,
+        error_out=False
+    )
+
+    stores = pagination.items
+
+    # Thống kê số lượng theo trạng thái
+    base_query = CuaHang.query
+
+    if q:
+        keyword = f"%{q}%"
+        base_query = base_query.filter(
+            or_(
+                CuaHang.ten_cua_hang.ilike(keyword),
+                CuaHang.slug.ilike(keyword)
+            )
+        )
+
+    total_stores = base_query.count()
+
+    active_stores = base_query.filter(
+        CuaHang.trang_thai == 'ACTIVE'
+    ).count()
+
+    expired_stores = base_query.filter(
+        CuaHang.trang_thai == 'READ_ONLY'
+    ).count()
+
+    closed_stores = base_query.filter(
+        CuaHang.trang_thai == 'CLOSED'
+    ).count()
+
+    # ĐẾM SỐ GIAO DỊCH ĐANG CHỜ XỬ LÝ
+    pending_payments = (
+        ThanhToan.query
+        .filter(
+            ThanhToan.trang_thai == "PENDING"
+        )
+        .count()
+    )
+
     return render_template(
         'saas/platform_admin/admin_store_management.html',
         stores=stores,
-        now=datetime.now()
+        pagination=pagination,
+        q=q,
+        tab=tab,
+        total_stores=total_stores,
+        active_stores=active_stores,
+        expired_stores=expired_stores,
+        closed_stores=closed_stores,
+        now=datetime.now(),
+        pending_payments=pending_payments,
     )
+
+@platform_admin_bp.route('/admin-account-management', methods=['GET'])
+@platform_required
+def quan_ly_tai_khoan():
+
+    # Lấy tham số tìm kiếm và phân trang
+    search = request.args.get('search', '').strip()
+    current_tab = request.args.get('tab', 'ALL')
+    page = request.args.get('page', 1, type=int)
+
+    per_page = 10
+
+    # ==========================
+    # 1. QUERY KHÁCH HÀNG
+    # ==========================
+
+    customer_query = TaiKhoanSaaS.query
+
+    if search:
+        customer_query = customer_query.filter(
+            or_(
+                TaiKhoanSaaS.username.ilike(f'%{search}%'),
+                TaiKhoanSaaS.so_dien_thoai.ilike(f'%{search}%')
+            )
+        )
+
+    # ==========================
+    # 2. QUERY ADMIN NYSAAS
+    # ==========================
+
+    admin_query = AdminNYSaaS.query
+
+    if search:
+        admin_query = admin_query.filter(
+            AdminNYSaaS.username.ilike(f'%{search}%')
+        )
+
+    # ==========================
+    # 3. ĐẾM SỐ LƯỢNG
+    # ==========================
+
+    total_customers = customer_query.count()
+    total_admins = admin_query.count()
+    total_accounts = total_customers + total_admins
+
+    # ==========================
+    # 4. LẤY DỮ LIỆU THEO TAB
+    # ==========================
+
+    accounts = []
+
+    if current_tab in ['ALL', 'CUSTOMER']:
+
+        customers = customer_query.all()
+
+        for tk in customers:
+            accounts.append(SimpleNamespace(
+                id=tk.id,
+                username=tk.username,
+                ho_ten=tk.ho_ten,
+                email=tk.email,
+                so_dien_thoai=tk.so_dien_thoai,
+                trang_thai=tk.trang_thai,
+                created_at=tk.created_at,
+                loai='CUSTOMER'
+            ))
+
+    if current_tab in ['ALL', 'ADMIN']:
+
+        admins = admin_query.all()
+
+        for tk in admins:
+            accounts.append(SimpleNamespace(
+                id=tk.id,
+                username=tk.username,
+                ho_ten=tk.ho_ten,
+                email=tk.email,
+                so_dien_thoai=None,
+                trang_thai=tk.trang_thai,
+                created_at=tk.created_at,
+                loai='ADMIN'
+            ))
+
+    # ==========================
+    # 5. SẮP XẾP
+    # ==========================
+
+    accounts.sort(
+        key=lambda x: x.created_at,
+        reverse=True
+    )
+
+    # ==========================
+    # 6. PHÂN TRANG
+    # ==========================
+
+    if current_tab == 'CUSTOMER':
+        total = total_customers
+
+    elif current_tab == 'ADMIN':
+        total = total_admins
+
+    else:
+        total = total_accounts
+
+    total_pages = (total + per_page - 1) // per_page
+
+    # Đảm bảo page hợp lệ
+    total_pages = max(total_pages, 1)
+    page = max(1, min(page, total_pages))
+
+    start = (page - 1) * per_page
+    end = start + per_page
+
+    accounts_paginated = accounts[start:end]
+
+    # ==========================
+    # 7. THÔNG TIN PHÂN TRANG
+    # ==========================
+
+    pagination = SimpleNamespace(
+        page=page,
+        per_page=per_page,
+        pages=total_pages,
+        total=total,
+        has_prev=page > 1,
+        has_next=page < total_pages,
+        prev_num=page - 1 if page > 1 else 1,
+        next_num=page + 1 if page < total_pages else total_pages
+    )
+
+    page_numbers = range(1, total_pages + 1)
+
+    # ĐẾM SỐ GIAO DỊCH ĐANG CHỜ XỬ LÝ
+    pending_payments = (
+        ThanhToan.query
+        .filter(
+            ThanhToan.trang_thai == "PENDING"
+        )
+        .count()
+    )
+
+    return render_template(
+        'saas/platform_admin/admin_account_management.html',
+        accounts=accounts_paginated,
+        pagination=pagination,
+        page_numbers=page_numbers,
+        current_tab=current_tab,
+        search=search,
+        total_accounts=total_accounts,
+        total_customers=total_customers,
+        total_admins=total_admins,
+        pending_payments=pending_payments
+    )
+
+@platform_admin_bp.route('/admin-account-management/add', methods=['POST'])
+@platform_required
+def them_admin_nysaas():
+
+    # 1. Lấy dữ liệu từ form
+    username = request.form.get('username', '').strip()
+    password = request.form.get('password', '')
+    confirm_password = request.form.get('confirm_password', '')
+    ho_ten = request.form.get('ho_ten', '').strip()
+    email = request.form.get('email', '').strip().lower()
+    trang_thai = request.form.get('trang_thai', 'ACTIVE').strip()
+
+    redirect_url = url_for(
+        'platform_admin.quan_ly_tai_khoan',
+        tab='ADMIN'
+    )
+
+    # 2. Kiểm tra các trường bắt buộc
+    if not username or not password or not confirm_password or not ho_ten or not email:
+        flash('Vui lòng nhập đầy đủ thông tin!', 'danger')
+        return redirect(redirect_url)
+
+    # 3. Kiểm tra Username
+    username_pattern = r'^[A-Za-z0-9]+$'
+
+    if not re.fullmatch(username_pattern, username):
+        flash(
+            'Tên đăng nhập chỉ được chứa chữ cái và chữ số, '
+            'không chứa khoảng trắng hoặc ký tự đặc biệt!',
+            'danger'
+        )
+        return redirect(redirect_url)
+
+    if len(username) > 100:
+        flash('Tên đăng nhập không được vượt quá 100 ký tự!', 'danger')
+        return redirect(redirect_url)
+
+    # 4. Kiểm tra Username trùng
+    admin_username = AdminNYSaaS.query.filter_by(
+        username=username
+    ).first()
+
+    if admin_username:
+        flash('Tên đăng nhập này đã được sử dụng!', 'danger')
+        return redirect(redirect_url)
+
+    # 5. Kiểm tra Họ tên
+    if len(ho_ten) > 150:
+        flash('Họ tên không được vượt quá 150 ký tự!', 'danger')
+        return redirect(redirect_url)
+
+    # 6. Kiểm tra Email
+    email_pattern = (
+        r'^[a-zA-Z0-9._%+-]+'
+        r'@[a-zA-Z0-9.-]+'
+        r'\.[a-zA-Z]{2,}$'
+    )
+
+    if not re.fullmatch(email_pattern, email):
+        flash('Email không đúng định dạng!', 'danger')
+        return redirect(redirect_url)
+
+    if len(email) > 150:
+        flash('Email không được vượt quá 150 ký tự!', 'danger')
+        return redirect(redirect_url)
+
+    # 7. Kiểm tra Email trùng
+    admin_email = AdminNYSaaS.query.filter_by(
+        email=email
+    ).first()
+
+    if admin_email:
+        flash('Email này đã được sử dụng!', 'danger')
+        return redirect(redirect_url)
+
+    # 8. Kiểm tra mật khẩu
+    password_pattern = (
+        r'^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)'
+        r'(?=.*[@$!%*?&])'
+        r'[A-Za-z\d@$!%*?&]{8,}$'
+    )
+
+    if not re.fullmatch(password_pattern, password):
+        flash(
+            'Mật khẩu phải có ít nhất 8 ký tự, gồm chữ hoa, '
+            'chữ thường, số và ký tự đặc biệt (@$!%*?&)!',
+            'danger'
+        )
+        return redirect(redirect_url)
+
+    # 9. Kiểm tra xác nhận mật khẩu
+    if password != confirm_password:
+        flash('Mật khẩu nhập lại không khớp!', 'danger')
+        return redirect(redirect_url)
+
+    # 10. Kiểm tra trạng thái
+    if trang_thai not in ['ACTIVE', 'LOCKED']:
+        flash('Trạng thái tài khoản không hợp lệ!', 'danger')
+        return redirect(redirect_url)
+
+    # 11. Tạo tài khoản Admin
+    try:
+        admin = AdminNYSaaS(
+            username=username,
+            password=generate_password_hash(password),
+            ho_ten=ho_ten,
+            email=email,
+            trang_thai=trang_thai
+        )
+
+        db.session.add(admin)
+        db.session.commit()
+
+        flash('Thêm tài khoản Admin thành công!', 'success')
+
+    except Exception as e:
+        db.session.rollback()
+        print('Lỗi thêm Admin NYSaaS:', e)
+
+        flash(
+            'Không thể thêm tài khoản Admin. Vui lòng thử lại!',
+            'danger'
+        )
+
+    return redirect(redirect_url)
+
+@platform_admin_bp.route(
+    '/admin-account-management/<string:loai>/<int:id>/edit',
+    methods=['POST']
+)
+@platform_required
+def sua_tai_khoan(loai, id):
+
+    # 1. Xác định loại tài khoản
+    if loai == 'CUSTOMER':
+        tai_khoan = TaiKhoanSaaS.query.get_or_404(id)
+        Model = TaiKhoanSaaS
+
+    elif loai == 'ADMIN':
+        tai_khoan = AdminNYSaaS.query.get_or_404(id)
+        Model = AdminNYSaaS
+
+    else:
+        flash('Loại tài khoản không hợp lệ!', 'danger')
+        return redirect(url_for('platform_admin.quan_ly_tai_khoan'))
+
+    redirect_url = url_for(
+        'platform_admin.quan_ly_tai_khoan',
+        tab=loai
+    )
+
+    # 2. Lấy dữ liệu từ form
+    username = request.form.get('username', '').strip()
+    ho_ten = request.form.get('ho_ten', '').strip()
+    email = request.form.get('email', '').strip().lower()
+
+    mat_khau_moi = request.form.get('mat_khau_moi', '')
+    xac_nhan_mat_khau = request.form.get('xac_nhan_mat_khau', '')
+
+    trang_thai = request.form.get('trang_thai', '').strip()
+
+    so_dien_thoai = request.form.get(
+        'so_dien_thoai', ''
+    ).strip()
+
+    # 3. Kiểm tra các trường bắt buộc
+    if not username or not ho_ten or not email:
+        flash('Vui lòng nhập đầy đủ Username, Họ tên và Email!', 'danger')
+        return redirect(redirect_url)
+
+    # 4. Kiểm tra Username
+    username_pattern = r'^[A-Za-z0-9]+$'
+
+    if not re.fullmatch(username_pattern, username):
+        flash(
+            'Tên đăng nhập chỉ được chứa chữ cái và chữ số, '
+            'không chứa khoảng trắng hoặc ký tự đặc biệt!',
+            'danger'
+        )
+        return redirect(redirect_url)
+
+    if len(username) > 100:
+        flash('Tên đăng nhập không được vượt quá 100 ký tự!', 'danger')
+        return redirect(redirect_url)
+
+    # 5. Kiểm tra Username trùng
+    username_exists = Model.query.filter(
+        Model.username == username,
+        Model.id != id
+    ).first()
+
+    if username_exists:
+        flash('Tên đăng nhập này đã được sử dụng!', 'danger')
+        return redirect(redirect_url)
+
+    # 6. Kiểm tra Họ tên
+    if len(ho_ten) > 150:
+        flash('Họ tên không được vượt quá 150 ký tự!', 'danger')
+        return redirect(redirect_url)
+
+    # 7. Kiểm tra Email
+    email_pattern = (
+        r'^[a-zA-Z0-9._%+-]+'
+        r'@[a-zA-Z0-9.-]+'
+        r'\.[a-zA-Z]{2,}$'
+    )
+
+    if not re.fullmatch(email_pattern, email):
+        flash('Email không đúng định dạng!', 'danger')
+        return redirect(redirect_url)
+
+    if len(email) > 150:
+        flash('Email không được vượt quá 150 ký tự!', 'danger')
+        return redirect(redirect_url)
+
+    # 8. Kiểm tra Email trùng
+    email_exists = Model.query.filter(
+        Model.email == email,
+        Model.id != id
+    ).first()
+
+    if email_exists:
+        flash('Email này đã được sử dụng!', 'danger')
+        return redirect(redirect_url)
+
+    # 9. Kiểm tra số điện thoại (chỉ khách hàng)
+    if loai == 'CUSTOMER' and so_dien_thoai:
+
+        phone_pattern = r'^0\d{9}$'
+
+        if not re.fullmatch(phone_pattern, so_dien_thoai):
+            flash(
+                'Số điện thoại phải bắt đầu bằng 0 '
+                'và có đúng 10 chữ số!',
+                'danger'
+            )
+            return redirect(redirect_url)
+
+        phone_exists = TaiKhoanSaaS.query.filter(
+            TaiKhoanSaaS.so_dien_thoai == so_dien_thoai,
+            TaiKhoanSaaS.id != id
+        ).first()
+
+        if phone_exists:
+            flash('Số điện thoại này đã được sử dụng!', 'danger')
+            return redirect(redirect_url)
+
+    # 10. Kiểm tra mật khẩu mới
+    # Nếu cả hai ô trống thì giữ nguyên mật khẩu cũ
+    if mat_khau_moi or xac_nhan_mat_khau:
+
+        if not mat_khau_moi or not xac_nhan_mat_khau:
+            flash(
+                'Vui lòng nhập đầy đủ mật khẩu mới '
+                'và xác nhận mật khẩu!',
+                'danger'
+            )
+            return redirect(redirect_url)
+
+        password_pattern = (
+            r'^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)'
+            r'(?=.*[@$!%*?&])'
+            r'[A-Za-z\d@$!%*?&]{8,}$'
+        )
+
+        if not re.fullmatch(password_pattern, mat_khau_moi):
+            flash(
+                'Mật khẩu phải có ít nhất 8 ký tự, gồm chữ hoa, '
+                'chữ thường, số và ký tự đặc biệt (@$!%*?&)!',
+                'danger'
+            )
+            return redirect(redirect_url)
+
+        if mat_khau_moi != xac_nhan_mat_khau:
+            flash('Mật khẩu mới và xác nhận mật khẩu không khớp!', 'danger')
+            return redirect(redirect_url)
+
+    # 11. Kiểm tra trạng thái
+    if trang_thai not in ['ACTIVE', 'LOCKED']:
+        flash('Trạng thái tài khoản không hợp lệ!', 'danger')
+        return redirect(redirect_url)
+
+    # 12. Cập nhật tài khoản
+    try:
+        tai_khoan.username = username
+        tai_khoan.ho_ten = ho_ten
+        tai_khoan.email = email
+        tai_khoan.trang_thai = trang_thai
+
+        # Chỉ đổi mật khẩu khi nhập mật khẩu mới
+        if mat_khau_moi:
+            tai_khoan.password = generate_password_hash(
+                mat_khau_moi
+            )
+
+        # Chỉ cập nhật số điện thoại cho khách hàng
+        if loai == 'CUSTOMER':
+            tai_khoan.so_dien_thoai = so_dien_thoai or None
+
+        db.session.commit()
+
+        if loai == 'CUSTOMER':
+            flash(
+                'Cập nhật tài khoản khách hàng thành công!',
+                'success'
+            )
+        else:
+            flash(
+                'Cập nhật tài khoản Admin thành công!',
+                'success'
+            )
+
+    except Exception as e:
+        db.session.rollback()
+        print('Lỗi sửa tài khoản:', e)
+
+        flash(
+            'Có lỗi xảy ra khi cập nhật tài khoản. Vui lòng thử lại!',
+            'danger'
+        )
+
+    return redirect(redirect_url)
 
 # Lưu ý:
 # - nysaas_bp dành cho các route của chủ tài khoản SaaS (Khu vực 2).

@@ -602,8 +602,8 @@ if __name__ == "__main__":
             print("\nIMPORT DỮ LIỆU HOÀN TẤT!")
 
             print("\nTÀI KHOẢN ĐĂNG NHẬP MẪU:")
-            print("Platform Admin : admin_nysaas / Admin@123456")
-            print("SaaS       : nycosmetics_owner / SaaS@123456")
+            print("Platform Admin : adminnysaas / Admin@123456")
+            print("SaaS       : khachnysaas / SaaS@123456")
             print("Admin      : admin / Admin@123")
             print("Nhân viên  : nhanvien01 / NhanVien@123")
             print("Khách hàng : khachhang01 / KhachHang@123")

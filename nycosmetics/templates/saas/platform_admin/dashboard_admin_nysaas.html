@@ -19,9 +19,15 @@
             Tổng quan nền tảng
         </a>
 
-        <a href="{{ url_for('platform_admin.accounts') }}"
-           class="btn btn-primary">
-            Quản lý tài khoản SaaS
+        <a
+            href="{{ url_for('platform_admin.quan_ly_thanh_toan') }}"
+            class="btn btn-primary payment-menu"
+        >
+            <span>Quản lý thanh toán</span>
+
+            <span class="payment-badge">
+                {{ pending_payments }}
+            </span>
         </a>
 
         <a href="{{ url_for('platform_admin.quan_ly_cua_hang') }}"
@@ -34,22 +40,10 @@
             Quản lý gói dịch vụ
         </a>
 
-        <a href="{{ url_for('platform_admin.subscriptions') }}"
+        <a href="{{ url_for('platform_admin.quan_ly_tai_khoan') }}"
            class="btn btn-primary">
-            Quản lý đăng ký dịch vụ
+            Quản lý tài khoản
         </a>
-
-        <a
-            href="{{ url_for('platform_admin.quan_ly_thanh_toan') }}"
-            class="btn btn-primary payment-menu"
-        >
-            <span>Quản lý thanh toán</span>
-
-            <span class="payment-badge">
-                {{ pending_payments }}
-            </span>
-        </a>
-
     </aside>
 
 
@@ -124,7 +118,7 @@
             <div class="dashboard-table-header">
                 <h4>Danh sách cửa hàng đăng ký gần đây</h4>
 
-                <a href="{{ url_for('platform_admin.stores') }}"
+                <a href="{{ url_for('platform_admin.quan_ly_cua_hang') }}"
                    class="btn-action">
                     Quản lý cửa hàng
                 </a>
