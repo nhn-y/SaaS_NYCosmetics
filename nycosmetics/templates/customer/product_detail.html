@@ -33,12 +33,11 @@
 
                     {% if product.hinhAnh %}
 
-                        {% if product.hinhAnh.startswith('http://')
-                              or product.hinhAnh.startswith('https://') %}
+                        {% if product.hinhAnh.startswith(stores/) %}
 
-                            <!-- Cloudinary -->
+                            <!-- S3 -->
                             <img
-                                src="{{ product.hinhAnh }}"
+                                src="{{ s3_image_url(product.hinhAnh) }}"
                                 alt="{{ product.tenSanPham }}"
                                 class="product-image"
                             >
@@ -153,12 +152,11 @@
 
                             {% if p.hinhAnh %}
 
-                                {% if p.hinhAnh.startswith('http://')
-                                      or p.hinhAnh.startswith('https://') %}
+                                {% if p.hinhAnh.startswith(stores/) %}
 
-                                    <!-- Cloudinary -->
+                                    <!-- S3 -->
                                     <img
-                                        src="{{ p.hinhAnh }}"
+                                        src="{{ s3_image_url(p.hinhAnh) }}"
                                         alt="{{ p.tenSanPham }}"
                                         class="product-image"
                                     >

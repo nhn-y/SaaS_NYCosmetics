@@ -136,12 +136,10 @@
                     ) }}">
                         {% if p.hinhAnh %}
 
-                            {% if p.hinhAnh.startswith('http://')
-                                  or p.hinhAnh.startswith('https://') %}
-
-                                <!-- Cloudinary -->
+                            {% if p.hinhAnh.startswith('stores/') %}
+                                <!-- S3 -->
                                 <img
-                                    src="{{ p.hinhAnh }}"
+                                    src="{{ s3_image_url(p.hinhAnh) }}"
                                     alt="{{ p.tenSanPham }}"
                                     class="product-image"
                                 >

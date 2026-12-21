@@ -1,3 +1,4 @@
+
 <nav class="navbar navbar-expand-sm navbar-dark store-primary-bg">
     <div class="container-fluid">
 
@@ -9,6 +10,7 @@
             else g.cua_hang.ten_cua_hang
         %}
 
+        <!-- LOGO VÀ TÊN CỬA HÀNG -->
         {% if current_user.is_authenticated %}
 
             {% if current_user.userRole|int in [1, 2] %}
@@ -17,18 +19,27 @@
                     <i class="fa-solid fa-user-shield me-2"></i>
                     {{ ten_thuong_hieu }}
                 </a>
+
             {% else %}
-                <a class="navbar-brand fw-bold text-white"
+                <a class="navbar-brand fw-bold text-white d-flex align-items-center"
                    href="{{ url_for('index') }}">
 
                     {% if theme and theme.logo %}
-                        <img src="{{ url_for('static', filename=theme.logo) }}"
-                             alt="{{ ten_thuong_hieu }}"
-                             style="height: 40px; max-width: 100px; object-fit: contain;">
+
+                        {% if theme.logo.startswith('stores/') %}
+                            <img src="{{ s3_image_url(theme.logo) }}"
+                                 alt="{{ ten_thuong_hieu }}"
+                                 style="height: 40px; max-width: 100px; object-fit: contain;">
+                        {% else %}
+                            <img src="{{ url_for('static', filename='pictures/stores/' ~ theme.logo) }}"
+                                 alt="{{ ten_thuong_hieu }}"
+                                 style="height: 40px; max-width: 100px; object-fit: contain;">
+                        {% endif %}
 
                         <span class="ms-2">
                             {{ ten_thuong_hieu }}
                         </span>
+
                     {% else %}
                         <i class="fa-solid fa-shop me-2"></i>
                         {{ ten_thuong_hieu }}
@@ -42,9 +53,17 @@
                href="{{ url_for('index') }}">
 
                 {% if theme and theme.logo %}
-                    <img src="{{ url_for('static', filename=theme.logo) }}"
-                         alt="{{ ten_thuong_hieu }}"
-                         style="height: 40px; max-width: 100px; object-fit: contain;">
+
+                    {% if theme.logo.startswith('stores/') %}
+                        <img src="{{ s3_image_url(theme.logo) }}"
+                             alt="{{ ten_thuong_hieu }}"
+                             style="height: 40px; max-width: 100px; object-fit: contain;">
+                    {% else %}
+                            <img src="{{ url_for('static', filename='pictures/stores/' ~ theme.logo) }}"
+                             alt="{{ ten_thuong_hieu }}"
+                             style="height: 40px; max-width: 100px; object-fit: contain;">
+                    {% endif %}
+
                 {% endif %}
 
                 <span class="ms-2">
@@ -52,14 +71,13 @@
                 </span>
 
             </a>
-
         {% endif %}
 
+        <!-- MENU MOBILE -->
         <button class="navbar-toggler"
                 type="button"
                 data-bs-toggle="collapse"
                 data-bs-target="#mynavbar">
-
             <span class="navbar-toggler-icon"></span>
         </button>
 
@@ -67,36 +85,71 @@
 
             <ul class="navbar-nav me-auto"></ul>
 
-            <ul class="navbar-nav">
+            <ul class="navbar-nav align-items-center">
 
                 {% if current_user.is_authenticated %}
 
-                    <li>
-                        <span class="nav-item">
-                            Chào {{ current_user.name }}
-                        </span>
+                    <!-- AVATAR VÀ TÊN NGƯỜI DÙNG -->
+                    <li class="nav-item d-flex align-items-center me-3">
+
+                        {% if current_user.avatar %}
+
+                            {% if current_user.avatar.startswith('stores/') %}
+
+                                <!-- Avatar lưu trên S3 -->
+                                <img src="{{ s3_image_url(current_user.avatar) }}"
+                                     alt="Avatar"
+                                     class="rounded-circle me-2"
+                                     style="width: 35px; height: 35px; object-fit: cover;">
+
+                            {% else %}
+
+                                <!-- Avatar lưu local -->
+                                <img src="{{ url_for('static', filename='pictures/avatars/' ~ current_user.avatar) }}"
+                                     alt="Avatar"
+                                     class="rounded-circle me-2"
+                                     style="width: 35px; height: 35px; object-fit: cover;">
+
+                            {% endif %}
+
+                        {% else %}
+
+                            <!-- Avatar mặc định -->
+                            <i class="fa-solid fa-circle-user me-2"
+                               style="font-size: 30px;"></i>
+
+                        {% endif %}
+
+                        <span>Chào {{ current_user.name }}</span>
+
                     </li>
 
-                    <li>
-                        <a class="nav-item"
+                    <!-- ĐĂNG XUẤT -->
+                    <li class="nav-item">
+                        <a class="nav-link"
                            href="{{ url_for('user_logout') }}">
-                            &#128220; Đăng xuất
+                            <i class="fa-solid fa-right-from-bracket me-1"></i>
+                            Đăng xuất
                         </a>
                     </li>
 
                 {% else %}
 
-                    <li>
-                        <a class="nav-item"
+                    <!-- ĐĂNG NHẬP -->
+                    <li class="nav-item">
+                        <a class="nav-link"
                            href="{{ url_for('user_login') }}">
-                            &#128220; Đăng nhập
+                            <i class="fa-solid fa-right-to-bracket me-1"></i>
+                            Đăng nhập
                         </a>
                     </li>
 
-                    <li>
-                        <a class="nav-item"
+                    <!-- ĐĂNG KÝ -->
+                    <li class="nav-item">
+                        <a class="nav-link"
                            href="{{ url_for('register') }}">
-                            &#128105; Đăng ký
+                            <i class="fa-solid fa-user-plus me-1"></i>
+                            Đăng ký
                         </a>
                     </li>
 

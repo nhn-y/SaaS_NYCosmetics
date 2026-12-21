@@ -64,11 +64,9 @@ class TaiKhoanSaaS(UserMixin, db.Model):
     id = db.Column(db.BigInteger, primary_key=True, autoincrement=True)
     username = db.Column(db.String(100), nullable=False, unique=True)
     password = db.Column(db.String(255), nullable=False)
-
     ho_ten = db.Column(db.String(150), nullable=False)
     email = db.Column(db.String(150), nullable=False, unique=True)
     so_dien_thoai = db.Column(db.String(20))
-
     trang_thai = db.Column(
         db.Enum(
             "ACTIVE", "LOCKED",

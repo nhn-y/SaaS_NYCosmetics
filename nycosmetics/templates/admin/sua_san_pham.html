@@ -66,12 +66,11 @@
 
                 {% if product.hinhAnh %}
 
-                    {% if product.hinhAnh.startswith('http://')
-                          or product.hinhAnh.startswith('https://') %}
+                    {% if product.hinhAnh.startswith('stores/') %}
 
-                        <!-- Cloudinary -->
+                        <!-- S3 -->
                         <img
-                            src="{{ product.hinhAnh }}"
+                            src="{{ s3_image_url(product.hinhAnh) }}"
                             alt="{{ product.tenSanPham }}"
                             class="product-image"
                             style="

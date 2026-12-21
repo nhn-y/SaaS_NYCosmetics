@@ -423,95 +423,58 @@ def verify_saas_reset():
 @public_bp.route("/register", methods=["GET", "POST"])
 def register():
     error = None
-
     if request.method == "POST":
-
-        # 1. Lấy dữ liệu từ form
         ho_ten = (request.form.get("ho_ten") or "").strip()
         username = (request.form.get("username") or "").strip()
         email = (request.form.get("email") or "").strip().lower()
         so_dien_thoai = (request.form.get("so_dien_thoai") or "").strip()
-
         password = request.form.get("password") or ""
         confirm = request.form.get("confirm") or ""
 
-        # 2. Quy tắc mật khẩu
         password_pattern = (
             r"^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)"
             r"(?=.*[@$!%*?&])[A-Za-z\d@$!%*?&]{8,}$"
         )
 
-        # 3. Kiểm tra dữ liệu bắt buộc
         if not ho_ten:
             error = "Họ tên không được để trống!"
-
         elif not username:
             error = "Tên tài khoản không được để trống!"
-
         elif not email:
             error = "Email không được để trống!"
-
         elif not password:
             error = "Mật khẩu không được để trống!"
-
         elif not confirm:
             error = "Vui lòng nhập lại mật khẩu!"
-
-        # 4. Kiểm tra username
         elif " " in username:
             error = "Tên tài khoản không được chứa khoảng trắng!"
-
         elif not re.match(r"^[A-Za-z0-9]+$", username):
             error = "Tên tài khoản không được chứa ký tự đặc biệt!"
-
-        # 5. Kiểm tra email
         elif not re.match(r"^[^@\s]+@[^@\s]+\.[^@\s]+$", email):
             error = "Định dạng email không hợp lệ!"
-
-        # 6. Kiểm tra số điện thoại
         elif so_dien_thoai and not re.match(r"^0\d{9,10}$", so_dien_thoai):
             error = "Số điện thoại không hợp lệ!"
-
-        # 7. Kiểm tra độ mạnh mật khẩu
         elif not re.match(password_pattern, password):
             error = (
                 "Mật khẩu phải có ít nhất 8 ký tự, "
                 "gồm chữ hoa, chữ thường, số và ký tự đặc biệt."
             )
-
-        # 8. Kiểm tra mật khẩu nhập lại
         elif password != confirm:
             error = "Mật khẩu xác nhận không khớp!"
-
         else:
-            # 9. Kiểm tra username đã tồn tại
-            username_exists = TaiKhoanSaaS.query.filter_by(
-                username=username
-            ).first()
-
+            username_exists = TaiKhoanSaaS.query.filter_by(username=username).first()
             if username_exists:
                 error = "Tên đăng nhập này đã tồn tại! Vui lòng chọn tên khác."
-
             else:
-                # 10. Kiểm tra email đã tồn tại
-                email_exists = TaiKhoanSaaS.query.filter_by(
-                    email=email
-                ).first()
-
+                email_exists = TaiKhoanSaaS.query.filter_by(email=email).first()
                 if email_exists:
                     error = "Email này đã được sử dụng!"
-
                 else:
-                    # 11. Kiểm tra số điện thoại đã tồn tại
                     if so_dien_thoai:
                         phone_exists = TaiKhoanSaaS.query.filter_by(
-                            so_dien_thoai=so_dien_thoai
-                        ).first()
-
+                            so_dien_thoai=so_dien_thoai).first()
                         if phone_exists:
                             error = "Số điện thoại này đã được sử dụng!"
-
-                    # 12. Tạo tài khoản NYSaaS
                     if not error:
                         try:
                             acc = TaiKhoanSaaS(
@@ -1094,11 +1057,10 @@ def tao_slug(ten):
     return ten.strip("-")
 
 
+
 @nysaas_bp.route("/create-store", methods=["GET", "POST"])
 @saas_required
 def create_store():
-
-    # 1. Kiểm tra đăng nhập
     saas_id = session.get("saas_account_id")
 
     if not saas_id:
@@ -1112,7 +1074,7 @@ def create_store():
         flash("Tài khoản không tồn tại!", "danger")
         return redirect(url_for("public.login"))
 
-    # 2. Kiểm tra gói dịch vụ còn hiệu lực và chưa được gắn cửa hàng
+    # Kiểm tra gói dịch vụ còn hiệu lực và chưa được gắn cửa hàng
     now = datetime.utcnow()
 
     dang_ky = DangKyDichVu.query.filter(
@@ -1139,19 +1101,25 @@ def create_store():
             dang_ky=dang_ky
         )
 
-    # 3. Lấy thông tin từ form
     ten_cua_hang = request.form.get(
         "ten_cua_hang", ""
     ).strip()
 
-    slug = request.form.get("slug", "").strip().lower()
+    slug = request.form.get(
+        "slug", ""
+    ).strip().lower()
 
-    email = request.form.get("email", "").strip()
+    email = request.form.get(
+        "email", ""
+    ).strip()
+
     so_dien_thoai = request.form.get(
         "so_dien_thoai", ""
     ).strip()
 
-    dia_chi = request.form.get("dia_chi", "").strip()
+    dia_chi = request.form.get(
+        "dia_chi", ""
+    ).strip()
 
     ten_thuong_hieu = request.form.get(
         "ten_thuong_hieu", ""
@@ -1169,7 +1137,9 @@ def create_store():
         "font_chu", "Roboto"
     ).strip()
 
-    mo_ta = request.form.get("mo_ta", "").strip()
+    mo_ta = request.form.get(
+        "mo_ta", ""
+    ).strip()
 
     # 4. Kiểm tra dữ liệu
     if not ten_cua_hang:
@@ -1229,18 +1199,9 @@ def create_store():
             dang_ky=dang_ky
         )
 
-    # 5. Kiểm tra và lưu hình ảnh
-    upload_folder = os.path.join(
-        current_app.root_path,
-        "static",
-        "uploads",
-        "stores",
-        slug
-    )
-
     allowed_images = {
         "logo": {"png", "jpg", "jpeg", "webp"},
-        "favicon": {"png", "jpg", "jpeg", "webp", "ico"},
+        "favicon": {"png", "jpg", "jpeg", "webp"},
         "banner": {"png", "jpg", "jpeg", "webp"}
     }
 
@@ -1250,7 +1211,7 @@ def create_store():
         "banner": request.files.get("banner")
     }
 
-    # Kiểm tra phần mở rộng trước khi lưu bất kỳ file nào
+    # Kiểm tra định dạng ảnh
     for field, file in files.items():
         if file and file.filename:
             filename = secure_filename(file.filename)
@@ -1270,37 +1231,10 @@ def create_store():
                     dang_ky=dang_ky
                 )
 
-    saved_files = []
-
-    def save_image(file, field):
-        if not file or not file.filename:
-            return None
-
-        original_name = secure_filename(file.filename)
-        extension = original_name.rsplit(".", 1)[1].lower()
-
-        # Tạo tên file ngẫu nhiên để tránh trùng tên
-        new_filename = f"{field}_{uuid.uuid4().hex}.{extension}"
-
-        os.makedirs(upload_folder, exist_ok=True)
-
-        file_path = os.path.join(
-            upload_folder,
-            new_filename
-        )
-
-        file.save(file_path)
-        saved_files.append(file_path)
-
-        # Lưu đường dẫn tương đối vào database
-        return f"uploads/stores/{slug}/{new_filename}"
+    # Theo dõi các ảnh đã upload lên S3
+    uploaded_keys = []
 
     try:
-        logo_path = save_image(files["logo"], "logo")
-        favicon_path = save_image(files["favicon"], "favicon")
-        banner_path = save_image(files["banner"], "banner")
-
-        # 6. Tạo cửa hàng
         cua_hang = CuaHang(
             tai_khoan_saas_id=saas_id,
             ten_cua_hang=ten_cua_hang,
@@ -1312,11 +1246,45 @@ def create_store():
         )
 
         db.session.add(cua_hang)
+
+        # Lấy ID cửa hàng trước khi upload ảnh
         db.session.flush()
 
-        # 7. Tạo cấu hình giao diện
+        store_id = cua_hang.id
+
+        logo_path = None
+        favicon_path = None
+        banner_path = None
+
+        # Upload logo
+        if files["logo"] and files["logo"].filename:
+            logo_path = dao.upload_image(
+                file=files["logo"],
+                ma_file="logo",
+                cua_hang_id=store_id
+            )
+            uploaded_keys.append(logo_path)
+
+        # Upload favicon
+        if files["favicon"] and files["favicon"].filename:
+            favicon_path = dao.upload_image(
+                file=files["favicon"],
+                ma_file="favicon",
+                cua_hang_id=store_id
+            )
+            uploaded_keys.append(favicon_path)
+
+        # Upload banner
+        if files["banner"] and files["banner"].filename:
+            banner_path = dao.upload_image(
+                file=files["banner"],
+                ma_file="banner",
+                cua_hang_id=store_id
+            )
+            uploaded_keys.append(banner_path)
+
         cau_hinh = CauHinhGiaoDien(
-            cua_hang_id=cua_hang.id,
+            cua_hang_id=store_id,
             ten_thuong_hieu=ten_thuong_hieu,
             logo=logo_path,
             favicon=favicon_path,
@@ -1329,10 +1297,9 @@ def create_store():
 
         db.session.add(cau_hinh)
 
-        # 8. Gắn gói dịch vụ với cửa hàng
-        dang_ky.cua_hang_id = cua_hang.id
+        # Gắn gói dịch vụ với cửa hàng
+        dang_ky.cua_hang_id = store_id
 
-        # 9. Lưu tất cả trong cùng transaction
         db.session.commit()
 
         flash(
@@ -1347,9 +1314,14 @@ def create_store():
     except IntegrityError:
         db.session.rollback()
 
-        for path in saved_files:
-            if os.path.exists(path):
-                os.remove(path)
+        # Xóa các ảnh đã upload nếu transaction thất bại
+        for key in uploaded_keys:
+            try:
+                dao.delete_s3_image(key)
+            except Exception:
+                current_app.logger.exception(
+                    f"Không thể xóa ảnh S3: {key}"
+                )
 
         current_app.logger.exception(
             "Lỗi dữ liệu khi tạo cửa hàng"
@@ -1363,9 +1335,14 @@ def create_store():
     except Exception:
         db.session.rollback()
 
-        for path in saved_files:
-            if os.path.exists(path):
-                os.remove(path)
+        # Xóa các ảnh đã upload nếu transaction thất bại
+        for key in uploaded_keys:
+            try:
+                dao.delete_s3_image(key)
+            except Exception:
+                current_app.logger.exception(
+                    f"Không thể xóa ảnh S3: {key}"
+                )
 
         current_app.logger.exception(
             "Lỗi khi tạo cửa hàng"

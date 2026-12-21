@@ -1,4 +1,5 @@
 import os
+import boto3
 import cloudinary
 from dotenv import load_dotenv
 from flask import Flask
@@ -20,6 +21,10 @@ app = Flask(__name__)
 app.config.from_object(Config)
 app.config["MAX_CONTENT_LENGTH"] = 5 * 1024 * 1024  # 5 MB/file request
 
+# Khởi tạo kết nối Amazon S3
+s3 = boto3.client("s3", region_name=app.config["AWS_REGION"])
+S3_BUCKET_NAME = app.config["S3_BUCKET_NAME"]
+
 db = SQLAlchemy(app)
 
 login = LoginManager(app)
@@ -34,3 +39,7 @@ cloudinary.config(
     api_key=app.config["CLOUDINARY_API_KEY"],
     api_secret=app.config["CLOUDINARY_API_SECRET"]
 )
+
+from nycosmetics.dao import get_s3_image_url
+app.jinja_env.globals["s3_image_url"] = get_s3_image_url
+

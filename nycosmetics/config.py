@@ -22,3 +22,6 @@ class Config:
     CLOUDINARY_CLOUD_NAME = os.getenv("CLOUDINARY_CLOUD_NAME")
     CLOUDINARY_API_KEY = os.getenv("CLOUDINARY_API_KEY")
     CLOUDINARY_API_SECRET = os.getenv("CLOUDINARY_API_SECRET")
+
+    AWS_REGION = os.getenv("AWS_REGION", "us-east-1")
+    S3_BUCKET_NAME = os.getenv("S3_BUCKET_NAME", "nysaas")

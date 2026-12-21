@@ -201,11 +201,10 @@
 
                         {% if item.sanPham.hinhAnh %}
 
-                            {% if item.sanPham.hinhAnh.startswith('http://')
-                                  or item.sanPham.hinhAnh.startswith('https://') %}
+                            {% if item.sanPham.hinhAnh.startswith('stores/) %}
 
                                 <img
-                                    src="{{ item.sanPham.hinhAnh }}"
+                                    src="{{ s3_image_url(item.sanPham.hinhAnh) }}"
                                     alt="{{ item.sanPham.tenSanPham }}"
                                     style="width: 40px; height: 40px; object-fit: cover; border-radius: 8px;"
                                 >

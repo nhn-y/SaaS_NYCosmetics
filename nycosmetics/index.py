@@ -10,7 +10,7 @@ from flask_login import current_user, login_user, logout_user, login_required
 from flask_mail import Message
 from werkzeug.security import generate_password_hash
 from nycosmetics import app, db, dao, login, mail
-from nycosmetics.dao import restore_order_stock, get_allowed_order_statuses, upload_product_image
+from nycosmetics.dao import restore_order_stock, get_allowed_order_statuses, upload_image
 from nycosmetics.models import DonHang, ChiTietDonHang, UserRole, User, NhanVien, Admin, SanPham, DanhMuc, ThuongHieu, \
     DangKyDichVu
 from nycosmetics.data_mining.recommendation_service import get_recommendations
@@ -375,10 +375,13 @@ def register_routes(app):
                 err_msg = "Ngày sinh không hợp lệ!"
             else:
                 path_file = None
-                if avatar:
+                if avatar and avatar.filename:
                     try:
-                        res = cloudinary.uploader.upload(avatar)
-                        path_file = res["secure_url"]
+                        path_file = upload_image(
+                            file=avatar,
+                            ma_file=f"avatar_{username}",
+                            cua_hang_id=store_id
+                        )
                     except Exception as e:
                         print("Lỗi upload avatar:", e)
                         err_msg = ("Không thể tải ảnh đại diện!")
@@ -2438,12 +2441,15 @@ def register_routes(app):
 
                 ma_san_pham = dao.generate_product_code(cua_hang_id=g.cua_hang.id)
 
-                # UPLOAD ẢNH LÊN CLOUDINARY
+                # UPLOAD ẢNH SẢN PHẨM LÊN AMAZON S3
                 image_url = None
 
                 if image_file and image_file.filename:
-                    image_url = upload_product_image(image_file, ma_san_pham)
-
+                    image_url = upload_image(
+                        file=image_file,
+                        ma_file=ma_san_pham,
+                        cua_hang_id=g.cua_hang_id
+                    )
                 product = SanPham(
                     cua_hang_id=g.cua_hang.id,
                     maSanPham=ma_san_pham,
@@ -2605,9 +2611,10 @@ def register_routes(app):
                 image_file = request.files.get("hinhAnh")
 
                 if image_file and image_file.filename:
-                    image_url = upload_product_image(
-                        image_file,
-                        product.maSanPham
+                    image_url = dao.upload_image(
+                        file=image_file,
+                        ma_file=product.maSanPham,
+                        cua_hang_id=store_id
                     )
 
                     product.hinhAnh = image_url
@@ -3063,19 +3070,15 @@ def register_routes(app):
                     g.cua_hang.id
                 )
 
-                # UPLOAD LOGO LÊN CLOUDINARY
+                # UPLOAD LOGO LÊN AMAZON S3
                 logo_url = None
 
                 if logo_file and logo_file.filename:
-                    result = cloudinary.uploader.upload(
-                        logo_file,
-                        folder="nycosmetics/brands",
-                        public_id=ma_thuong_hieu,
-                        overwrite=True,
-                        resource_type="image"
+                    logo_url = upload_image(
+                        file=logo_file,
+                        ma_file=f"logo_{ma_thuong_hieu}",
+                        cua_hang_id=g.cua_hang_id
                     )
-
-                    logo_url = result.get("secure_url")
 
                 # TẠO THƯƠNG HIỆU
                 brand = ThuongHieu(
@@ -3190,17 +3193,15 @@ def register_routes(app):
                 brand.quocGia = quoc_gia or None
                 brand.moTa = mo_ta or None
 
-                # UPLOAD LOGO LÊN CLOUDINARY
+                # UPLOAD LOGO LÊN S3
                 if logo_file and logo_file.filename:
-                    result = cloudinary.uploader.upload(
-                        logo_file,
-                        folder="nycosmetics/brands",
-                        public_id=brand.maThuongHieu,
-                        overwrite=True,
-                        resource_type="image"
+                    logo_url = dao.upload_image(
+                        file=logo_file,
+                        ma_file=f"logo_{brand.maThuongHieu}",
+                        cua_hang_id=g.cua_hang.id
                     )
 
-                    brand.logo = result.get("secure_url")
+                    brand.logo = logo_url
 
                 # LƯU DATABASE
                 db.session.commit()

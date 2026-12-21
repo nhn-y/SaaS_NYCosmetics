@@ -129,8 +129,8 @@
                     <img
                             alt="{{ item.name }}"
                             class="product-img-cart"
-                            src="{% if item.image.startswith('https://') %}
-                                    {{ item.image }}
+                            src="{% if item.image.startswith('stores/') %}
+                                    {{ s3_image_url(item.image) }}
                                  {% else %}
                                     {{ url_for(
                                         'static',

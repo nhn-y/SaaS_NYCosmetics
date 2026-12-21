@@ -23,10 +23,10 @@
                              data-category-id="{{ item.category_id }}"
                              id="cart{{ item.id }}">
                             <img alt="{{ item.name }}" class="product-img-cart me-3"
-                                 src="{% if item.image.startswith('https://') %}
-                                        {{ item.image }}
+                                 src="{% if item.image.startswith('stores/') %}
+                                        {{ s3_image_url(item.image) }}
                                     {% else %}
-                                        {{ url_for('static', filename='pictures/products/' + item.image) }}
+                                        {{ url_for('static', filename='pictures/products/' ~ item.image) }}
                                     {% endif %}"
                                  style="width: 40px; height: 40px; object-fit: cover; border-radius: 8px;">
 

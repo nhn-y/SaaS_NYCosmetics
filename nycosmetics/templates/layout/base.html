@@ -15,7 +15,11 @@
 
     <!-- Favicon riêng của cửa hàng -->
     {% if theme and theme.favicon %}
-    <link rel="icon" href="{{ url_for('static', filename=theme.favicon) }}">
+        {% if theme.favicon.startswith('stores/') %}
+            <link rel="icon" href="{{ s3_image_url(theme.favicon) }}">
+        {% else %}
+            <link rel="icon" href="{{ url_for('static', filename='pictures/stores/' ~ theme.favicon) }}">
+        {% endif %}
     {% endif %}
 
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.0.2/dist/css/bootstrap.min.css"
@@ -75,9 +79,15 @@
     <!-- Banner cửa hàng -->
     {% if theme and theme.banner %}
     <div class="store-banner-container">
-        <img src="{{ url_for('static', filename=theme.banner) }}"
-             alt="Banner {{ g.cua_hang.ten_cua_hang }}"
-             class="store-banner">
+        {% if theme.banner.startswith('stores/') %}
+            <img src="{{ s3_image_url(theme.banner) }}"
+                 alt="Banner {{ g.cua_hang.ten_cua_hang }}"
+                 class="store-banner">
+        {% else %}
+            <img src="{{ url_for('static', filename='pictures/stores/' ~ theme.banner) }}"
+                 alt="Banner {{ g.cua_hang.ten_cua_hang }}"
+                 class="store-banner">
+        {% endif %}
     </div>
     {% endif %}
 
@@ -111,3 +121,78 @@
 
 </body>
 </html>
+
+<style>
+    :root {
+        --primary-color: {{ theme.mau_chu_dao if theme else '#2E7D32' }};
+        --sidebar-bg: {{ theme.mau_chu_dao if theme else '#2E7D32' }};
+        --bg-light: {{ theme.mau_phu if theme else '#FFFFFF' }};
+        --item-bg: {{ theme.mau_phu if theme else '#FFFFFF' }};
+
+        --text-dark: #333333;
+        --white: #ffffff;
+    }
+
+    body {
+        font-family: '{{ theme.font_chu if theme and theme.font_chu else "Roboto" }}',
+                     sans-serif;
+        background-color: var(--bg-light);
+    }
+
+    /* Màu nền chủ đạo dùng chung */
+    .store-primary-bg {
+        background-color: var(--primary-color) !important;
+        color: #ffffff !important;
+    }
+
+    /* Màu chữ trên nền chủ đạo */
+    .store-primary-bg a,
+    .store-primary-bg h1,
+    .store-primary-bg h2,
+    .store-primary-bg h3,
+    .store-primary-bg h4,
+    .store-primary-bg h5,
+    .store-primary-bg p,
+    .store-primary-bg span {
+        color: #ffffff;
+    }
+
+    /* Banner cửa hàng */
+    .store-banner-container {
+        width: 100%;
+        max-width: 1400px;
+        margin: 20px auto;
+        padding: 0 15px;
+        overflow: hidden;
+    }
+
+    .store-banner {
+        display: block;
+        width: 100%;
+        height: 260px;
+        object-fit: cover;
+        object-position: center;
+        border-radius: 12px;
+    }
+
+    /* Máy tính bảng */
+    @media (max-width: 768px) {
+        .store-banner {
+            height: 180px;
+            border-radius: 8px;
+        }
+    }
+
+    /* Điện thoại */
+    @media (max-width: 480px) {
+        .store-banner-container {
+            margin: 12px auto;
+            padding: 0 10px;
+        }
+
+        .store-banner {
+            height: 130px;
+            border-radius: 6px;
+        }
+    }
+</style>

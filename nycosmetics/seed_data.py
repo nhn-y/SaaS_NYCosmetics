@@ -1,10 +1,12 @@
 import json
+import os
 from datetime import datetime, date, timedelta
 from pathlib import Path
 
+from werkzeug.datastructures import FileStorage
 from werkzeug.security import generate_password_hash
 
-from nycosmetics import app, db
+from nycosmetics import app, db, dao
 from nycosmetics.models import (
     UserRole,
     AdminNYSaaS,
@@ -146,13 +148,49 @@ def create_store(account):
     ).first()
 
     if not theme:
+        BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+
+        IMAGE_DIR = os.path.join(
+            BASE_DIR,
+            "static",
+            "pictures",
+            "stores"
+        )
+
+        # Upload logo
+        with open(os.path.join(IMAGE_DIR, "logo.png"), "rb") as f:
+            logo_path = dao.upload_image(
+                file=FileStorage(stream=f, filename="logo.png"),
+                ma_file="logo",
+                cua_hang_id=store.id
+            )
+
+        # Upload banner
+        with open(os.path.join(IMAGE_DIR, "banner.png"), "rb") as f:
+            banner_path = dao.upload_image(
+                file=FileStorage(stream=f, filename="banner.png"),
+                ma_file="banner",
+                cua_hang_id=store.id
+            )
+
+        # Upload favicon
+        with open(os.path.join(IMAGE_DIR, "favicon.png"), "rb") as f:
+            favicon_path = dao.upload_image(
+                file=FileStorage(stream=f, filename="favicon.png"),
+                ma_file="favicon",
+                cua_hang_id=store.id
+            )
+
         theme = CauHinhGiaoDien(
             cua_hang_id=store.id,
             ten_thuong_hieu="NYCosmetics",
             mau_chu_dao="#D98FA5",
             mau_phu="#FFFFFF",
             font_chu="Roboto",
-            mo_ta="Cửa hàng mỹ phẩm NYCosmetics"
+            mo_ta="Cửa hàng mỹ phẩm NYCosmetics",
+            logo = logo_path,
+            banner = banner_path,
+            favicon = favicon_path
         )
 
         db.session.add(theme)

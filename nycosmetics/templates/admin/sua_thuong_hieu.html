@@ -72,12 +72,11 @@
 
                         {% if brand.logo %}
 
-                            {% if brand.logo.startswith('http://')
-                                  or brand.logo.startswith('https://') %}
+                            {% if brand.logo.startswith('stores/') %}
 
-                                <!-- Cloudinary -->
+                                <!-- S3 -->
                                 <img
-                                    src="{{ brand.logo }}"
+                                    src="{{ s3_image_url(brand.logo) }}"
                                     alt="{{ brand.tenThuongHieu }}"
                                     class="product-image"
                                     style="

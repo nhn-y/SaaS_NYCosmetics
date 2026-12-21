@@ -1,23 +1,18 @@
-"""
-Quy uoc:
-- Cac ham cua phan he cua hang nhan cua_hang_id tuy chon; neu bo qua se lay
-  tu flask_login.current_user. Chi dung cho User/Admin/NhanVien/KhachHang.
-- Login/public endpoint va background job phai truyen cua_hang_id da duoc
-  xac thuc tu slug/nguon tin cay; khong lay truc tiep tu input tuy y cua client.
-- GoiDichVu la du lieu dung chung; AdminNYSaaS/TaiKhoanSaaS khong tenant-filter.
-"""
-from datetime import datetime, date, timedelta
-from decimal import Decimal
 import re
-
+import uuid
 import pandas as pd
 import cloudinary.uploader
+
+from datetime import datetime, date, timedelta
+from decimal import Decimal
 from flask import current_app, g
 from flask_login import current_user
 from sqlalchemy import func, or_, and_
 from werkzeug.security import generate_password_hash, check_password_hash
+from werkzeug.utils import secure_filename
 
 from nycosmetics import db
+from nycosmetics import s3, S3_BUCKET_NAME
 from nycosmetics.models import (
     AdminNYSaaS, TaiKhoanSaaS, CuaHang, CauHinhGiaoDien, GoiDichVu,
     DangKyDichVu, ThanhToan, User, UserRole, KhachHang, NhanVien, Admin,
@@ -440,15 +435,72 @@ def create_product(cua_hang_id=None, **data):
     return _commit(SanPham(**values))
 
 
-def upload_product_image(file, ma_san_pham):
-    if not file or not getattr(file, 'filename', ''):
+def upload_image(file, ma_file, cua_hang_id):
+    if not file or not getattr(file, "filename", ""):
         return None
-    ext = file.filename.rsplit('.', 1)[-1].lower()
-    if ext not in {'jpg', 'jpeg', 'png', 'webp'}:
-        raise ValueError('Chi chap nhan anh JPG, JPEG, PNG hoac WEBP!')
-    result = cloudinary.uploader.upload(file, folder='nysaas/products', public_id=str(ma_san_pham), overwrite=True, resource_type='image')
-    return result.get('secure_url')
 
+    filename = secure_filename(file.filename)
+
+    if "." not in filename:
+        raise ValueError("File ảnh không hợp lệ!")
+
+    ext = filename.rsplit(".", 1)[-1].lower()
+
+    if ext not in {"jpg", "jpeg", "png", "webp"}:
+        raise ValueError(
+            "Chỉ chấp nhận ảnh JPG, JPEG, PNG hoặc WEBP!"
+        )
+
+    content_type = {
+        "jpg": "image/jpeg",
+        "jpeg": "image/jpeg",
+        "png": "image/png",
+        "webp": "image/webp"
+    }[ext]
+
+    # Tạo tên file duy nhất
+    unique_name = uuid.uuid4().hex
+
+    # Tất cả ảnh của cửa hàng nằm chung một thư mục
+    object_key = (
+        f"stores/{cua_hang_id}/"
+        f"{ma_file}_{unique_name}.{ext}"
+    )
+
+    file.seek(0)
+
+    s3.upload_fileobj(
+        file,
+        S3_BUCKET_NAME,
+        object_key,
+        ExtraArgs={
+            "ContentType": content_type
+        }
+    )
+
+    return object_key
+
+def get_s3_image_url(object_key):
+    if not object_key:
+        return None
+
+    return s3.generate_presigned_url(
+        "get_object",
+        Params={
+            "Bucket": S3_BUCKET_NAME,
+            "Key": object_key
+        },
+        ExpiresIn=3600
+    )
+
+def delete_s3_image(object_key):
+    if not object_key:
+        return
+
+    s3.delete_object(
+        Bucket=S3_BUCKET_NAME,
+        Key=object_key
+    )
 
 # ---------------------------------------------------------------------------
 # User / authentication / accounts in one store
