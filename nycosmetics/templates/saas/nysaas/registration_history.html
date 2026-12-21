@@ -399,15 +399,23 @@
 
                                         <br>
 
-                                        <small class="text-muted">
-                                            /{{ dang_ky.cua_hang.slug }}
-                                        </small>
+                                        <a href="/{{ dang_ky.cua_hang.slug }}/login"
+                                           class="text-primary text-decoration-none"
+                                           target="_blank"
+                                           title="Đăng nhập vào cửa hàng">
+                                            <small>
+                                                <i class="fa-solid fa-arrow-up-right-from-square me-1"></i>
+                                                /{{ dang_ky.cua_hang.slug }}
+                                            </small>
+                                        </a>
 
                                     {% else %}
 
-                                        <span class="text-muted">
-                                            Chưa tạo cửa hàng
-                                        </span>
+                                        <a href="{{ url_for('nysaas.create_store') }}"
+                                           class="btn btn-sm btn-outline-primary mt-1">
+                                            <i class="fa-solid fa-plus me-1"></i>
+                                            Tạo cửa hàng ngay
+                                        </a>
 
                                     {% endif %}
 

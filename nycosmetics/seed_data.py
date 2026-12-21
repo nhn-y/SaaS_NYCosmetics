@@ -38,14 +38,14 @@ def load_json(file_name):
 # THÔNG TIN TÀI KHOẢN QUẢN TRỊ VIÊN NYSaaS
 # ============================================================
 
-PLATFORM_ADMIN_USERNAME = "admin_nysaas"
+PLATFORM_ADMIN_USERNAME = "adminnysaas"
 PLATFORM_ADMIN_PASSWORD = "Admin@123456"
 
 # ============================================================
 # THÔNG TIN TÀI KHOẢN SaaS VÀ CỬA HÀNG MẪU
 # ============================================================
 
-SAAS_USERNAME = "nycosmetics_owner"
+SAAS_USERNAME = "khachnysaas"
 SAAS_PASSWORD = "SaaS@123456"
 
 STORE_NAME = "NYCosmetics"
@@ -69,7 +69,7 @@ def create_platform_admin():
         username=PLATFORM_ADMIN_USERNAME,
         password=generate_password_hash(PLATFORM_ADMIN_PASSWORD),
         ho_ten="Quản trị viên nền tảng NYSaaS",
-        email="admin@nysaas.test",
+        email="adminnysaas@gmail.com",
         trang_thai="ACTIVE"
     )
 
@@ -78,7 +78,6 @@ def create_platform_admin():
 
     print("Đã tạo tài khoản quản trị viên NYSaaS")
     return admin
-
 
 # ============================================================
 # TẠO TÀI KHOẢN SaaS
@@ -96,11 +95,10 @@ def create_saas_account():
     account = TaiKhoanSaaS(
         username=SAAS_USERNAME,
         password=generate_password_hash(SAAS_PASSWORD),
-        ho_ten="Chủ cửa hàng NYCosmetics",
-        email="owner@nycosmetics.test",
+        ho_ten="Khách hàng NYSaaS",
+        email="khachnysaas@gmail.com",
         so_dien_thoai="0909000001",
-        trang_thai="ACTIVE",
-        email_da_xac_thuc=True
+        trang_thai="ACTIVE"
     )
 
     db.session.add(account)
@@ -131,7 +129,7 @@ def create_store(account):
             tai_khoan_saas_id=account.id,
             ten_cua_hang=STORE_NAME,
             slug=STORE_SLUG,
-            email="contact@nycosmetics.test",
+            email="contactnycosmetics@gmail.com",
             so_dien_thoai="0909000002",
             dia_chi="Thành phố Hồ Chí Minh",
             trang_thai="ACTIVE"
@@ -173,7 +171,6 @@ def create_service_packages():
             "thoi_han_ngay": 30,
             "gioi_han_nhan_vien": 3,
             "gioi_han_san_pham": 200,
-            "gioi_han_cua_hang": 1,
         },
         {
             "ten_goi": "Gói Chuyên Nghiệp (Pro)",
@@ -182,7 +179,6 @@ def create_service_packages():
             "thoi_han_ngay": 30,
             "gioi_han_nhan_vien": 10,
             "gioi_han_san_pham": 1000,
-            "gioi_han_cua_hang": 1,
         },
         {
             "ten_goi": "Gói Doanh Nghiệp (Enterprise)",
@@ -191,7 +187,6 @@ def create_service_packages():
             "thoi_han_ngay": 30,
             "gioi_han_nhan_vien": 50,
             "gioi_han_san_pham": 10000,
-            "gioi_han_cua_hang": 1,
         },
     ]
 
