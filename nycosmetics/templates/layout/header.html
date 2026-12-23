@@ -85,13 +85,12 @@
 
             <ul class="navbar-nav me-auto"></ul>
 
-            <ul class="navbar-nav align-items-center">
+            <ul class="navbar-nav align-items-center header-nav">
 
                 {% if current_user.is_authenticated %}
 
                     <!-- AVATAR VÀ TÊN NGƯỜI DÙNG -->
-                    <li class="nav-item d-flex align-items-center me-3">
-
+                    <li class="header-user-info d-flex align-items-center me-3">
                         {% if current_user.avatar %}
 
                             {% if current_user.avatar.startswith('stores/') %}
@@ -120,13 +119,15 @@
 
                         {% endif %}
 
-                        <span>Chào {{ current_user.name }}</span>
+                        <span class="header-greeting">
+                            Chào {{ current_user.name }}
+                        </span>
 
                     </li>
 
                     <!-- ĐĂNG XUẤT -->
-                    <li class="nav-item">
-                        <a class="nav-link"
+                    <li>
+                        <a class="nav-item"
                            href="{{ url_for('user_logout') }}">
                             <i class="fa-solid fa-right-from-bracket me-1"></i>
                             Đăng xuất
@@ -136,8 +137,8 @@
                 {% else %}
 
                     <!-- ĐĂNG NHẬP -->
-                    <li class="nav-item">
-                        <a class="nav-link"
+                    <li>
+                        <a class="nav-item"
                            href="{{ url_for('user_login') }}">
                             <i class="fa-solid fa-right-to-bracket me-1"></i>
                             Đăng nhập
@@ -145,8 +146,8 @@
                     </li>
 
                     <!-- ĐĂNG KÝ -->
-                    <li class="nav-item">
-                        <a class="nav-link"
+                    <li>
+                        <a class="nav-item"
                            href="{{ url_for('register') }}">
                             <i class="fa-solid fa-user-plus me-1"></i>
                             Đăng ký

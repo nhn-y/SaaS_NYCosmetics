@@ -201,7 +201,7 @@
 
                         {% if item.sanPham.hinhAnh %}
 
-                            {% if item.sanPham.hinhAnh.startswith('stores/) %}
+                            {% if item.sanPham.hinhAnh.startswith('stores/') %}
 
                                 <img
                                     src="{{ s3_image_url(item.sanPham.hinhAnh) }}"

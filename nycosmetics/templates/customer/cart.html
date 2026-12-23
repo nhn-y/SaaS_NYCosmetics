@@ -16,8 +16,8 @@
                             <div class="col-2 text-center">Số lượng</div>
                         </div>
 
-                        {% if 'cart' in session and session['cart'] %}
-                        {% for item in session['cart'].values() %}
+                        {% if cart %}
+                            {% for item in cart.values() %}
 
                         <div class="row align-items-center mb-4 pb-3 border-bottom"
                              data-category-id="{{ item.category_id }}"

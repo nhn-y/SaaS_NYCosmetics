@@ -12,7 +12,7 @@ from werkzeug.security import generate_password_hash
 from nycosmetics import app, db, dao, login, mail
 from nycosmetics.dao import restore_order_stock, get_allowed_order_statuses, upload_image
 from nycosmetics.models import DonHang, ChiTietDonHang, UserRole, User, NhanVien, Admin, SanPham, DanhMuc, ThuongHieu, \
-    DangKyDichVu
+    DangKyDichVu, KhachHang
 from nycosmetics.data_mining.recommendation_service import get_recommendations
 
 otp_storage = {}
@@ -724,63 +724,41 @@ def register_routes(app):
     @tenant_route("/api/checkout", methods=["POST"])
     @login_required
     def checkout():
-        data = request.get_json()
+        data = request.get_json(silent=True) or {}
+
         name = data.get("name")
         phone = data.get("phone")
         address = data.get("address")
         payment_method = data.get("payment_method")
+
         cart = session.get(get_cart_key(), {})
 
         if not cart:
             return jsonify({
                 "status": 400,
                 "message": "Giỏ hàng đang trống!"
-            })
+            }), 400
 
-        # KIỂM TRA SẢN PHẨM TRƯỚC KHI ĐẶT HÀNG
-        for item in cart.values():
+        # KIỂM TRA TÀI KHOẢN CÓ PHẢI KHÁCH HÀNG KHÔNG
+        khach_hang = KhachHang.query.filter_by(
+            id=current_user.id,
+            cua_hang_id=g.cua_hang.id
+        ).first()
 
-            product = dao.get_product_by_id(
-                item["id"],
-                g.cua_hang.id
-            )
+        if not khach_hang:
+            return jsonify({
+                "status": 403,
+                "message": "Tài khoản hiện tại không phải tài khoản khách hàng!"
+            }), 403
 
-            if not product:
-                return jsonify({
-                    "status": 404,
-                    "message": "Một sản phẩm trong giỏ không còn tồn tại!"
-                }), 404
+        # KIỂM TRA THÔNG TIN NHẬN HÀNG
+        if not name or not phone or not address:
+            return jsonify({
+                "status": 400,
+                "message": "Vui lòng nhập đầy đủ thông tin nhận hàng!"
+            }), 400
 
-            # ĐÃ NGỪNG KINH DOANH
-            if not product.trangThai:
-                return jsonify({
-                    "status": 400,
-                    "message": (
-                        f"Sản phẩm '{product.tenSanPham}' "
-                        "đã ngừng kinh doanh!"
-                    )
-                }), 400
-
-            # HẾT HÀNG
-            if product.soLuong <= 0:
-                return jsonify({
-                    "status": 400,
-                    "message": (
-                        f"Sản phẩm '{product.tenSanPham}' "
-                        "đã hết hàng!"
-                    )
-                }), 400
-
-            # KHÔNG ĐỦ SỐ LƯỢNG
-            if int(item["quantity"]) > product.soLuong:
-                return jsonify({
-                    "status": 400,
-                    "message": (
-                        f"Sản phẩm '{product.tenSanPham}' "
-                        f"chỉ còn {product.soLuong} sản phẩm!"
-                    )
-                }), 400
-
+        # KIỂM TRA PHƯƠNG THỨC THANH TOÁN
         if payment_method not in [
             "ShipCOD",
             "ThanhToanTaiCuaHang",
@@ -789,20 +767,63 @@ def register_routes(app):
             return jsonify({
                 "status": 400,
                 "message": "Phương thức thanh toán không hợp lệ!"
-            })
+            }), 400
 
         try:
-            ma_don_hang = dao.generate_order_code()
-            tong_tien = 0
-
+            # KIỂM TRA SẢN PHẨM TRƯỚC KHI ĐẶT HÀNG
             for item in cart.values():
-                tong_tien += (float(item["price"]) * int(item["quantity"]))
+
+                product = dao.get_product_by_id(
+                    item["id"],
+                    g.cua_hang.id
+                )
+
+                if not product:
+                    return jsonify({
+                        "status": 404,
+                        "message": "Một sản phẩm trong giỏ không còn tồn tại!"
+                    }), 404
+
+                if not product.trangThai:
+                    return jsonify({
+                        "status": 400,
+                        "message": (
+                            f"Sản phẩm '{product.tenSanPham}' "
+                            "đã ngừng kinh doanh!"
+                        )
+                    }), 400
+
+                if product.soLuong <= 0:
+                    return jsonify({
+                        "status": 400,
+                        "message": (
+                            f"Sản phẩm '{product.tenSanPham}' "
+                            "đã hết hàng!"
+                        )
+                    }), 400
+
+                if int(item["quantity"]) > product.soLuong:
+                    return jsonify({
+                        "status": 400,
+                        "message": (
+                            f"Sản phẩm '{product.tenSanPham}' "
+                            f"chỉ còn {product.soLuong} sản phẩm!"
+                        )
+                    }), 400
+
+            # TÍNH TỔNG TIỀN
+            tong_tien = sum(
+                float(item["price"]) * int(item["quantity"])
+                for item in cart.values()
+            )
+
+            ma_don_hang = dao.generate_order_code()
 
             # TẠO ĐƠN HÀNG
             don_hang = DonHang(
                 cua_hang_id=g.cua_hang.id,
                 maDonHang=ma_don_hang,
-                khach_hang_id=current_user.id,
+                khach_hang_id=khach_hang.id,
                 ngayDat=datetime.now(),
                 tongTien=tong_tien,
                 trangThai="ChoXacNhan",
@@ -810,16 +831,25 @@ def register_routes(app):
                 phuongThucThanhToan=payment_method,
                 trangThaiThanhToan="ChuaThanhToan"
             )
+
             db.session.add(don_hang)
 
-            # CHI TIẾT ĐƠN HÀNG
+            # LƯU ĐƠN HÀNG TRƯỚC ĐỂ CÓ ID
+            db.session.flush()
+
+            # TẠO CHI TIẾT ĐƠN HÀNG
             for item in cart.values():
-                product = dao.get_product_by_id(item["id"], g.cua_hang.id)
+
+                product = dao.get_product_by_id(
+                    item["id"],
+                    g.cua_hang.id
+                )
 
                 if not product:
                     raise Exception(
                         f"Không tìm thấy sản phẩm {item['id']}!"
                     )
+
                 so_luong = int(item["quantity"])
                 don_gia = float(item["price"])
 
@@ -832,13 +862,14 @@ def register_routes(app):
                     thanhTien=don_gia * so_luong
                 )
 
-            db.session.add(chi_tiet)
+                db.session.add(chi_tiet)
+
+            # LƯU TOÀN BỘ ĐƠN HÀNG VÀ CHI TIẾT
             db.session.commit()
 
-            # XÓA GIỎ HÀNG
+            # XÓA GIỎ HÀNG SAU KHI ĐẶT HÀNG THÀNH CÔNG
             session.pop(get_cart_key(), None)
 
-            # TRẢ KẾT QUẢ
             if payment_method == "ChuyenKhoan":
                 return jsonify({
                     "status": 200,
@@ -858,12 +889,14 @@ def register_routes(app):
             })
 
         except Exception as e:
-            print("Lỗi hệ thống:", e)
             db.session.rollback()
+
+            print("Lỗi hệ thống:", e)
+
             return jsonify({
                 "status": 500,
                 "message": "Không thể tạo đơn hàng!"
-            })
+            }), 500
 
     @tenant_route("/payment/<ma_don_hang>")
     @login_required
