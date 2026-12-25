@@ -143,6 +143,7 @@ sudo systemctl status nysaas
 curl -I http://127.0.0.1:5000/
 
 * Bước 8: Tạo Application Load Balancer
+
 \- Tạo Target Group nysaas-app-target-group với giao thức HTTP và port 5000.
 
 \- Đăng ký 4 EC2 vào Target Group.
