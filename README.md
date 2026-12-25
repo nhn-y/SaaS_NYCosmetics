@@ -77,7 +77,7 @@ pip install -r requirements.txt
 * Bước 1: Sao chép mã nguồn dự án về máy tính.
 
 * Bước 2: Tạo và cấu hình mạng trên AWS
-/- Tạo VPC nysaas-vpc với địa chỉ IP 172.16.0.0/16.
+- Tạo VPC nysaas-vpc với địa chỉ IP 172.16.0.0/16.
 /- Tạo hai Availability Zones, mỗi vùng gồm Public Subnet và Private Subnet.
 /- Tạo và gắn Internet Gateway vào VPC.
 /- Cấu hình Public Route Table để định tuyến Internet thông qua Internet Gateway.
