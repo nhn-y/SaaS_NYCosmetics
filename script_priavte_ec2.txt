@@ -1,0 +1,78 @@
+
+#!/bin/bash
+set -Eeuo pipefail
+
+# Ghi log quá trình khởi động
+exec > /var/log/nysaas-user-data.log 2>&1
+
+echo "===== NYCosmetics startup started ====="
+
+APP_DIR="/opt/nysaas/NYCosmetics"
+PYTHON="/opt/nysaas/venv/bin/python"
+GUNICORN="/opt/nysaas/venv/bin/gunicorn"
+
+# Kiểm tra mã nguồn
+if [ ! -d "$APP_DIR/nycosmetics" ]; then
+    echo "ERROR: Cannot find Flask source code"
+    exit 1
+fi
+
+# Kiểm tra Python và Gunicorn
+if [ ! -x "$PYTHON" ] || [ ! -x "$GUNICORN" ]; then
+    echo "ERROR: Python or Gunicorn not found"
+    exit 1
+fi
+
+if [ ! -f "$APP_DIR/.env" ]; then
+    echo "ERROR: .env file not found"
+    exit 1
+fi
+
+cd "$APP_DIR"
+
+# Chờ kết nối RDS
+echo "Checking RDS connection..."
+
+"$PYTHON" - <<'PY'
+import time
+from nycosmetics import app, db, models
+
+with app.app_context():
+    for attempt in range(30):
+        try:
+            connection = db.engine.connect()
+            connection.close()
+            print("RDS connection successful")
+            break
+        except Exception as error:
+            print(f"Attempt {attempt + 1}/30 failed: {error}")
+            time.sleep(10)
+    else:
+        raise RuntimeError("Cannot connect to RDS")
+PY
+
+# Tạo systemd service
+cat > /etc/systemd/system/nysaas.service <<EOF
+[Unit]
+Description=NYCosmetics Flask Application
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+User=ubuntu
+Group=ubuntu
+WorkingDirectory=$APP_DIR
+ExecStart=$GUNICORN --workers 2 --bind 0.0.0.0:5000 nycosmetics.index:app
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target
+EOF
+
+# Kích hoạt và khởi động ứng dụng
+systemctl daemon-reload
+systemctl enable nysaas.service
+systemctl restart nysaas.service
+
+echo "===== NYCosmetics startup completed ====="

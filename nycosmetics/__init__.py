@@ -43,3 +43,4 @@ cloudinary.config(
 from nycosmetics.dao import get_s3_image_url
 app.jinja_env.globals["s3_image_url"] = get_s3_image_url
 
+

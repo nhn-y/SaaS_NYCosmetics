@@ -1,0 +1,211 @@
+#!/bin/bash
+
+# ============================================================
+# 1. GHI LOG
+# ============================================================
+
+exec > /var/log/nysaas-setup.log 2>&1
+set -e
+
+echo "===== START NYSAAS SETUP ====="
+
+# ============================================================
+# 2. CẬP NHẬT UBUNTU
+# ============================================================
+
+apt-get update -y
+
+# ============================================================
+# 3. CÀI ĐẶT CÔNG CỤ HỆ THỐNG
+# ============================================================
+
+apt-get install -y \
+    python3 \
+    python3-pip \
+    python3-venv \
+    python3-dev \
+    build-essential \
+    unzip \
+    curl \
+    wget \
+    git \
+    libffi-dev \
+    libssl-dev \
+    pkg-config \
+    ca-certificates
+
+# ============================================================
+# 4. CÀI AWS CLI V2
+# ============================================================
+
+cd /tmp
+
+curl "https://awscli.amazonaws.com/awscli-exe-linux-x86_64.zip" \
+    -o "awscliv2.zip"
+
+unzip -q awscliv2.zip
+
+./aws/install
+
+rm -rf aws awscliv2.zip
+
+# ============================================================
+# 5. TẠO THƯ MỤC ỨNG DỤNG
+# ============================================================
+
+mkdir -p /opt/nysaas
+cd /opt/nysaas
+
+# ============================================================
+# 6. TẢI MÃ NGUỒN TỪ S3
+# ============================================================
+
+aws s3 cp \
+    s3://nysaas/deployments/NYCosmetics.zip \
+    /tmp/NYCosmetics.zip
+
+unzip -o /tmp/NYCosmetics.zip -d /opt/nysaas
+
+rm -f /tmp/NYCosmetics.zip
+
+# ============================================================
+# 7. TẠO FILE .ENV
+# ============================================================
+
+cat > /opt/nysaas/NYCosmetics/.env <<'EOF'
+
+# =========================
+# FLASK
+# =========================
+
+SECRET_KEY="THAY_BANG_SECRET_KEY_MOI"
+
+# =========================
+# MYSQL RDS
+# =========================
+
+DATABASE_URL="mysql+pymysql://admin:admin123@database-nysaas.cl4kiyy6gw6f.us-east-1.rds.amazonaws.com:3306/nysaasdb?charset=utf8mb4"
+
+# =========================
+# GMAIL SMTP
+# =========================
+
+MAIL_SERVER="smtp.gmail.com"
+MAIL_PORT="587"
+MAIL_USE_TLS="True"
+MAIL_USERNAME="THAY_EMAIL_GMAIL"
+MAIL_PASSWORD="THAY_GMAIL_APP_PASSWORD_MOI"
+MAIL_DEFAULT_SENDER="THAY_EMAIL_GMAIL"
+
+# =========================
+# CLOUDINARY
+# =========================
+
+CLOUDINARY_CLOUD_NAME="ddxrieh4l"
+CLOUDINARY_API_KEY="THAY_CLOUDINARY_API_KEY"
+CLOUDINARY_API_SECRET="THAY_CLOUDINARY_API_SECRET_MOI"
+
+# =========================
+# AWS S3
+# =========================
+
+AWS_REGION="us-east-1"
+S3_BUCKET_NAME="nysaas"
+
+# =========================
+# BANKING
+# =========================
+
+BANK_ID="THAY_BANK_ID"
+BANK_ACCOUNT="THAY_SO_TAI_KHOAN"
+BANK_ACCOUNT_NAME="THAY_TEN_CHU_TAI_KHOAN"
+
+EOF
+
+chmod 600 /opt/nysaas/NYCosmetics/.env
+
+# ============================================================
+# 8. TẠO PYTHON VIRTUAL ENVIRONMENT
+# ============================================================
+
+python3 -m venv /opt/nysaas/venv
+
+/opt/nysaas/venv/bin/pip install --upgrade \
+    pip setuptools wheel
+
+# ============================================================
+# 9. CÀI ĐẶT THƯ VIỆN PYTHON
+# ============================================================
+
+cd /opt/nysaas/NYCosmetics
+
+/opt/nysaas/venv/bin/pip install -r requirements.txt
+
+/opt/nysaas/venv/bin/pip install \
+    cryptography \
+    gunicorn
+
+# ============================================================
+# 10. KIỂM TRA AWS CLI VÀ IAM ROLE
+# ============================================================
+
+aws --version
+
+aws sts get-caller-identity
+
+aws s3 ls s3://nysaas/
+
+# ============================================================
+# 11. PHÂN QUYỀN THƯ MỤC
+# ============================================================
+
+chown -R ubuntu:ubuntu /opt/nysaas
+
+chmod 600 /opt/nysaas/NYCosmetics/.env
+
+# ============================================================
+# 12. TẠO SYSTEMD SERVICE
+# ============================================================
+
+cat > /etc/systemd/system/nysaas.service <<'EOF'
+[Unit]
+Description=NYCosmetics Flask Application
+After=network.target
+
+[Service]
+User=ubuntu
+Group=ubuntu
+
+WorkingDirectory=/opt/nysaas/NYCosmetics
+
+Environment="PATH=/opt/nysaas/venv/bin"
+
+ExecStart=/opt/nysaas/venv/bin/gunicorn \
+    --workers 2 \
+    --bind 0.0.0.0:5000 \
+    nycosmetics.index:app
+
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target
+EOF
+
+# ============================================================
+# 13. KÍCH HOẠT VÀ KHỞI ĐỘNG FLASK
+# ============================================================
+
+systemctl daemon-reload
+
+systemctl enable nysaas.service
+
+systemctl start nysaas.service
+
+# ============================================================
+# 14. ĐÁNH DẤU HOÀN TẤT
+# ============================================================
+
+touch /opt/nysaas/environment-ready
+
+echo "===== NYSAAS ENVIRONMENT READY ====="
