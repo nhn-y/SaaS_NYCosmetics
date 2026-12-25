@@ -77,59 +77,95 @@ pip install -r requirements.txt
 * Bước 1: Sao chép mã nguồn dự án về máy tính.
 
 * Bước 2: Tạo và cấu hình mạng trên AWS
-- Tạo VPC nysaas-vpc với địa chỉ IP 172.16.0.0/16.
-/- Tạo hai Availability Zones, mỗi vùng gồm Public Subnet và Private Subnet.
-/- Tạo và gắn Internet Gateway vào VPC.
-/- Cấu hình Public Route Table để định tuyến Internet thông qua Internet Gateway.
-/- Cấu hình Private Route Table và S3 Gateway Endpoint để các EC2 trong Private Subnet có thể truy cập S3.
-/- Tạo các Security Group để kiểm soát lưu lượng giữa ALB, EC2 và RDS.
+
+\- Tạo VPC nysaas-vpc với địa chỉ IP 172.16.0.0/16.
+
+\- Tạo hai Availability Zones, mỗi vùng gồm Public Subnet và Private Subnet.
+
+\- Tạo và gắn Internet Gateway vào VPC.
+
+\- Cấu hình Public Route Table để định tuyến Internet thông qua Internet Gateway.
+
+\- Cấu hình Private Route Table và S3 Gateway Endpoint để các EC2 trong Private Subnet có thể truy cập S3.
+
+\- Tạo các Security Group để kiểm soát lưu lượng giữa ALB, EC2 và RDS.
 
 * Bước 3: Tạo cơ sở dữ liệu Amazon RDS
-/- Truy cập dịch vụ Amazon RDS trên AWS Console.
-/- Tạo DB Subnet Group gồm hai Private Subnet thuộc hai Availability Zones.
-/- Tạo cơ sở dữ liệu MySQL với tên nysaasdb.
-/- Cấu hình RDS ở chế độ không cho phép truy cập công khai (Publicly accessible: No).
-/- Cấu hình Security Group cho phép kết nối TCP port 3306 từ Security Group của EC2.
+
+\- Truy cập dịch vụ Amazon RDS trên AWS Console.
+
+\- Tạo DB Subnet Group gồm hai Private Subnet thuộc hai Availability Zones.
+
+\- Tạo cơ sở dữ liệu MySQL với tên nysaasdb.
+
+\- Cấu hình RDS ở chế độ không cho phép truy cập công khai (Publicly accessible: No).
+
+\- Cấu hình Security Group cho phép kết nối TCP port 3306 từ Security Group của EC2.
 
 * Bước 4: Tạo và cấu hình Amazon S3
-/- Tạo S3 Bucket có tên nysaas.
-/- Bật Block Public Access để bảo vệ dữ liệu.
-/- Tạo thư mục deployments/ và tải lên mã nguồn đã nén (NYCosmetics.zip)
-/- Tạo thư mục stores/ để lưu trữ tài nguyên hình ảnh của các cửa hàng.
+
+\- Tạo S3 Bucket có tên nysaas.
+
+\- Bật Block Public Access để bảo vệ dữ liệu.
+
+\- Tạo thư mục deployments/ và tải lên mã nguồn đã nén (NYCosmetics.zip)
+
+\- Tạo thư mục stores/ để lưu trữ tài nguyên hình ảnh của các cửa hàng.
 
 * Bước 5: Chuẩn bị máy chủ EC2
-/- Tạo EC2 nysaas-build-server sử dụng Ubuntu Server.
-/- Cấu hình IAM Role LabRole để máy chủ có quyền truy cập các tài nguyên AWS cần thiết.
-/- Kết nối EC2 thông qua SSH.
-/- Copy nội dung file script\_build\_ec2.txt để cấu hình User Data
+
+\- Tạo EC2 nysaas-build-server sử dụng Ubuntu Server.
+
+\- Cấu hình IAM Role LabRole để máy chủ có quyền truy cập các tài nguyên AWS cần thiết.
+
+\- Kết nối EC2 thông qua SSH.
+
+\- Copy nội dung file script\_build\_ec2.txt để cấu hình User Data
 
 * Bước 6: Tạo AMI cho ứng dụng
-/- Tạo Amazon Machine Image (AMI) nysaas-app-image từ EC2 đã cấu hình hoàn chỉnh.
-/- Sử dụng AMI nysaas-app-image làm bản mẫu để triển khai các máy chủ ứng dụng.
+
+\- Tạo Amazon Machine Image (AMI) nysaas-app-image từ EC2 đã cấu hình hoàn chỉnh.
+
+\- Sử dụng AMI nysaas-app-image làm bản mẫu để triển khai các máy chủ ứng dụng.
 
 * Bước 7: Triển khai các EC2 ứng dụng
-/- Khởi chạy 4 EC2 từ AMI nysaas-app-image.
-/- Phân bố các EC2 vào hai Private Subnet thuộc hai Availability Zones.
-/- Gán IAM Role LabRole và Security Group nysaas-ec2-security-group.
-/- Copy nội dung file script\_private\_ec2.txt để cấu hình User Data
-/- Kết nối và kiểm tra trạng thái hoạt động của ứng dụng trên từng EC2 bằng lệnh:
+
+\- Khởi chạy 4 EC2 từ AMI nysaas-app-image.
+
+\- Phân bố các EC2 vào hai Private Subnet thuộc hai Availability Zones.
+
+\- Gán IAM Role LabRole và Security Group nysaas-ec2-security-group.
+
+\- Copy nội dung file script\_private\_ec2.txt để cấu hình User Data
+
+\- Kết nối và kiểm tra trạng thái hoạt động của ứng dụng trên từng EC2 bằng lệnh:
 sudo systemctl status nysaas
 curl -I http://127.0.0.1:5000/
 
 * Bước 8: Tạo Application Load Balancer
-/- Tạo Target Group nysaas-app-target-group với giao thức HTTP và port 5000.
-/- Đăng ký 4 EC2 vào Target Group.
-/- Tạo Application Load Balancer nysaas-alb ở chế độ Internet-facing.
-/- Chọn hai Public Subnet thuộc hai Availability Zones.
-/- Cấu hình Listener HTTP port 80 chuyển tiếp yêu cầu đến Target Group.
+\- Tạo Target Group nysaas-app-target-group với giao thức HTTP và port 5000.
+
+\- Đăng ký 4 EC2 vào Target Group.
+
+\- Tạo Application Load Balancer nysaas-alb ở chế độ Internet-facing.
+
+\- Chọn hai Public Subnet thuộc hai Availability Zones.
+
+\- Cấu hình Listener HTTP port 80 chuyển tiếp yêu cầu đến Target Group.
 
 * Bước 9: Kiểm tra hệ thống
-/- Kiểm tra trạng thái các EC2 trong Target Group, đảm bảo cả 4 máy chủ đều ở trạng thái Healthy.
-/- Truy cập hệ thống thông qua DNS Name của Application Load Balancer: http://<ALB-DNS-NAME>
-/- Kiểm tra các chức năng đăng nhập, quản lý sản phẩm, khách hàng, nhân viên, đơn hàng và kho hàng.
-/- Kiểm tra khả năng truy cập dữ liệu dùng chung trên Amazon RDS khi các yêu cầu được phân phối đến những EC2 khác nhau.
+
+\- Kiểm tra trạng thái các EC2 trong Target Group, đảm bảo cả 4 máy chủ đều ở trạng thái Healthy.
+
+\- Truy cập hệ thống thông qua DNS Name của Application Load Balancer: http://<ALB-DNS-NAME>
+
+\- Kiểm tra các chức năng đăng nhập, quản lý sản phẩm, khách hàng, nhân viên, đơn hàng và kho hàng.
+
+\- Kiểm tra khả năng truy cập dữ liệu dùng chung trên Amazon RDS khi các yêu cầu được phân phối đến những EC2 khác nhau.
 
 * Bước 10: Kết nối và quản lý cơ sở dữ liệu
-- Sử dụng MySQL Workbench để quản lý cơ sở dữ liệu Amazon RDS thông qua SSH Tunnel từ EC2 nysaas-build-server.
-- Sau khi hoàn tất công việc quản trị cơ sở dữ liệu, có thể dừng EC2 nysaas-build-server để hạn chế chi phí vận hành.
+
+\- Sử dụng MySQL Workbench để quản lý cơ sở dữ liệu Amazon RDS thông qua SSH Tunnel từ EC2 nysaas-build-server.
+
+\- Sau khi hoàn tất công việc quản trị cơ sở dữ liệu, có thể dừng EC2 nysaas-build-server để hạn chế chi phí vận hành.
 
